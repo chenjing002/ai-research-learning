@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>房企经营系统</title>
+<meta name="description" content="以万科A十年合并报表搭建房地产开发企业的资金循环模型，再用六家同业逐一修正。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&display=swap">
+<style>
+/* 版式：一条资金循环贯穿全页。顶栏固定公司与年份；主图按 来源→资产→收益→回收 排开；往下逐层展开科目、环节读数与同业修正。
+   颜色只编码“所属循环 / 出资方”：蓝=开发销售，橙=合作项目与合作方，绿=持有经营，黄=现金，紫=债权人，粉=归母股东，灰=其他。 */
+:root{
+  --bg:#f2f4f5; --surface:#ffffff; --surface-2:#e8ecef; --ink:#13202b; --ink-2:#44515d; --muted:#76818b;
+  --line:#dce1e5; --line-2:#c3cad0; --peer:#c6cdd3; --focus:#2a78d6;
+  --dev:#2a78d6; --jv:#eb6834; --hold:#1baf7a; --cash:#eda100; --debt:#4a3aa7; --eq:#e87ba4; --other:#aab2b9;
+  --on-dev:#ffffff; --on-jv:#13202b; --on-hold:#13202b; --on-cash:#13202b; --on-debt:#ffffff; --on-eq:#13202b; --on-other:#13202b;
+  --display:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1316; --surface:#161c20; --surface-2:#20282e; --ink:#e7ecef; --ink-2:#b2bcc4; --muted:#7b8790;
+    --line:#262f35; --line-2:#37424a; --peer:#3b464e; --focus:#3987e5;
+    --dev:#3987e5; --jv:#d95926; --hold:#199e70; --cash:#c98500; --debt:#9085e9; --eq:#d55181; --other:#59636b;
+    --on-dev:#0c1114; --on-jv:#0c1114; --on-hold:#0c1114; --on-cash:#0c1114; --on-debt:#0c1114; --on-eq:#0c1114; --on-other:#e7ecef;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1316; --surface:#161c20; --surface-2:#20282e; --ink:#e7ecef; --ink-2:#b2bcc4; --muted:#7b8790;
+  --line:#262f35; --line-2:#37424a; --peer:#3b464e; --focus:#3987e5;
+  --dev:#3987e5; --jv:#d95926; --hold:#199e70; --cash:#c98500; --debt:#9085e9; --eq:#d55181; --other:#59636b;
+  --on-dev:#0c1114; --on-jv:#0c1114; --on-hold:#0c1114; --on-cash:#0c1114; --on-debt:#0c1114; --on-eq:#0c1114; --on-other:#e7ecef;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1220px;margin-inline:auto;padding-inline:clamp(16px,3.2vw,36px)}
+h1,h2,h3,h4{text-wrap:balance;margin:0}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,4.6vw,48px);line-height:1.15;letter-spacing:.03em}
+h2{font-family:var(--display);font-weight:600;font-size:clamp(21px,2.5vw,28px);line-height:1.3}
+h3{font-size:16px;font-weight:650;line-height:1.4}
+p{margin:0}
+button{font:inherit;color:inherit}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+.head{padding-block:42px 20px;display:grid;gap:12px}
+.eyebrow{font-size:12px;letter-spacing:.16em;color:var(--muted)}
+.lede{max-width:46em;color:var(--ink-2);font-size:16px}
+.meta{font-size:12.5px;color:var(--muted)}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in oklab,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-block:1px solid var(--line)}
+.bar-in{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-block:9px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ctl-lab{font-size:11.5px;color:var(--muted);letter-spacing:.08em;margin-right:2px}
+.chip{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:3px 12px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.yr{border:0;background:transparent;color:var(--ink-2);font-size:13px;padding:3px 6px;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.yr:hover{background:var(--surface-2)}
+.yr[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:650}
+.play{border:1px solid var(--line-2);background:transparent;border-radius:6px;padding:3px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}
+.play:hover{color:var(--ink);border-color:var(--ink-2)}
+@media (max-width:700px){.bar{position:static}}
+
+.sec{padding-block:46px 10px;scroll-margin-top:calc(var(--barH,56px) + 8px)}
+.sec-head{display:grid;gap:8px;margin-bottom:22px;max-width:64em}
+.sec-head p{color:var(--ink-2)}
+.sec-head .tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sum{color:var(--ink-2);max-width:64em}
+.sum b{color:var(--ink);font-weight:600}
+
+/* 主图 */
+.loop{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1120px){.loop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.st-bs{grid-column:1/-1}}
+@media (max-width:700px){.loop{grid-template-columns:minmax(0,1fr)}}
+.st{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 16px 14px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.st > header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.st > header .hint{font-size:12px;color:var(--muted);margin-left:auto}
+.no{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.st-note{font-size:12.5px;color:var(--muted)}
+
+.ta-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end;font-size:12.5px;color:var(--ink-2)}
+.ta-head span:first-child{text-align:right}
+.ta-head b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;text-align:center}
+.ta-body{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px minmax(0,1fr);column-gap:3px}
+@media (max-width:520px){.ta-body{grid-template-columns:minmax(0,1fr) 40px 40px minmax(0,1fr)}}
+.ta-col{position:relative;height:100%}
+.ta-lab.left{margin-right:8px}.ta-lab.right{margin-left:8px}
+.seg{position:absolute;left:0;right:0;border:0;padding:0;border-radius:2px;cursor:pointer;transition:top .6s cubic-bezier(.3,.7,.2,1),height .6s cubic-bezier(.3,.7,.2,1)}
+.seg:hover{filter:brightness(1.08)}
+.seg.on{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);z-index:1}
+.lab{position:absolute;left:0;right:0;transform:translateY(-50%);font-size:12px;line-height:1.3;transition:top .6s cubic-bezier(.3,.7,.2,1),opacity .3s;white-space:nowrap}
+.ta-lab.left .lab{text-align:right}
+.lab b{font-weight:600}
+.lab span{color:var(--muted);font-variant-numeric:tabular-nums;font-size:11.5px}
+.lab.on b{text-decoration:underline;text-underline-offset:3px}
+
+.wf{display:grid;gap:3px}
+.wf-row{display:grid;grid-template-columns:7.4em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:12.5px;min-height:21px;border-radius:4px}
+.wf-row:hover{background:var(--surface-2)}
+.wf-lab{color:var(--ink-2);white-space:nowrap}
+.wf-row.is-total .wf-lab{color:var(--ink);font-weight:600}
+.wf-row.is-sub .wf-lab{padding-left:1em;color:var(--muted)}
+.wf-track{position:relative;height:13px}
+.wf-zero{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--line-2)}
+.wf-bar{position:absolute;top:0;bottom:0;border-radius:2px}
+.wf-val{text-align:right;font-variant-numeric:tabular-nums}
+.wf-row.is-total .wf-val{font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:auto 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.kpis div{min-width:0}
+.kpis dt{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.kpis dd{margin:0;font-size:18px;font-weight:600}
+
+.below{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:end;margin-top:16px}
+@media (max-width:860px){.below{grid-template-columns:minmax(0,1fr)}}
+.return{font-size:13.5px;color:var(--ink-2);display:grid;gap:4px;max-width:58em}
+.return b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.strip-wrap{display:grid;gap:4px}
+.strip-cap{font-size:11.5px;color:var(--muted)}
+.strip{display:grid;grid-template-columns:repeat(10,30px);gap:3px}
+.strip button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:70px;border:0;background:none;cursor:pointer;padding:0;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;border-radius:4px}
+.strip button:hover{background:var(--surface-2)}
+.strip i{display:block;width:18px;background:var(--peer);border-radius:3px 3px 0 0}
+.strip [aria-pressed="true"] i{background:var(--ink)}
+.strip [aria-pressed="true"]{color:var(--ink);font-weight:650}
+
+.legend{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:12.5px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.lk{display:inline-block;width:16px;height:0;border-top:2px solid var(--ink);flex:none}
+.lk.dash{border-top-style:dashed;border-color:var(--muted)}
+.lk.peer{border-color:var(--peer)}
+.fam-legend{margin-top:14px}
+.fam-legend span{white-space:normal;align-items:flex-start}
+.fam-legend .sw{margin-top:4px}
+
+/* 科目 */
+.items-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:980px){.items-grid{grid-template-columns:minmax(0,1fr)}}
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;color:var(--ink-2);font-size:12px;border-bottom:1px solid var(--line);vertical-align:bottom;line-height:1.35}
+thead th small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+th .sort{all:unset;cursor:pointer;display:inline-block}
+th .sort:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+th[aria-sort] .sort::after{content:" ↓";color:var(--ink)}
+#attTable tbody tr{border-top:1px solid var(--line);cursor:pointer}
+#attTable tbody tr:hover{background:var(--surface-2)}
+#attTable tbody tr.on{background:color-mix(in oklab,var(--ink) 8%,var(--surface))}
+#attTable tr.grp td{font-size:11.5px;color:var(--muted);letter-spacing:.1em;background:var(--bg);cursor:default;padding-block:5px}
+.nm{display:inline-flex;align-items:center;gap:7px}
+.flags{display:inline-flex;gap:4px;justify-content:flex-end}
+.flag{font-size:11px;padding:0 5px;min-width:20px;text-align:center;border-radius:999px;border:1px solid var(--line-2);color:var(--ink-2);line-height:18px}
+.flag.strong{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.neg{color:var(--ink-2)}
+.rule{font-size:12px;color:var(--muted);margin-top:8px}
+
+.detail{position:sticky;top:calc(var(--barH,56px) + 12px);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+@media (max-width:980px){.detail{position:static}}
+.d-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d-head h3{font-size:17px}
+.tag{font-size:11.5px;color:var(--ink-2);border:1px solid var(--line-2);border-radius:999px;padding:0 8px;line-height:19px}
+.d-big{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.d-big b{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.d-big span{color:var(--muted);font-size:13px}
+.d-role{color:var(--ink-2);font-size:14px}
+.d-cap{font-size:12px;color:var(--muted);margin-bottom:2px}
+.d-fields{font-size:12.5px}
+.d-fields td{padding:3px 0;border-top:1px solid var(--line)}
+.d-fields td:first-child{color:var(--ink-2)}
+.d-fields code{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:6px}
+.ask{margin:0;padding-left:1.2em;color:var(--ink-2);font-size:13.5px;display:grid;gap:3px}
+.prov{font-size:11px;color:var(--muted);font-family:var(--mono);word-break:break-all}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+@media (max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;min-width:0;display:grid;gap:8px}
+.fig figcaption{font-weight:600;font-size:14px}
+.fig figcaption small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+
+/* 环节 */
+.stage{margin-bottom:34px}
+.stage > header{display:grid;gap:4px;margin-bottom:12px}
+.stage .q{color:var(--ink-2);font-size:14px;max-width:60em}
+.sm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1120px){.sm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.sm-grid{grid-template-columns:minmax(0,1fr)}}
+.sm{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 12px 6px;min-width:0}
+.sm h4{font-size:13.5px;font-weight:600}
+.sm .sub{font-size:11.5px;color:var(--muted);margin-top:1px;min-height:2.7em;line-height:1.35}
+.sm .now{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;margin:2px 0}
+.sm .now small{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.toggle input{accent-color:var(--ink)}
+
+svg{display:block}
+svg text{font-family:var(--sans)}
+.tk{fill:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
+.gl{stroke:var(--line);stroke-width:1}
+.gl.base{stroke:var(--line-2)}
+.yband{fill:var(--surface-2)}
+.peerline{fill:none;stroke:var(--peer);stroke-width:1.25;stroke-linejoin:round}
+.mainline{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dot{fill:var(--ink);stroke:var(--surface);stroke-width:2}
+.endlab{fill:var(--ink);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.cross{stroke:var(--ink-2);stroke-width:1}
+.area{stroke:var(--surface);stroke-width:1.5}
+
+/* 修正 */
+.v1{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:22px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px}
+@media (max-width:900px){.v1{grid-template-columns:minmax(0,1fr)}}
+.v1 h3{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:12px}
+.flow{display:grid;gap:6px}
+.node{border:1px solid var(--line-2);border-radius:8px;padding:8px 12px;background:var(--bg);font-size:13.5px;display:grid;gap:2px}
+.node b{font-weight:600}
+.node span{color:var(--ink-2);font-size:12.5px}
+.arrow{color:var(--muted);text-align:center;font-size:13px;line-height:1}
+.assume{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.assume li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:4px}
+.assume .k{font-family:var(--display);font-size:16px;font-weight:700;color:var(--ink-2);line-height:1.4}
+.assume b{display:block;font-weight:600}
+.assume p{color:var(--ink-2);font-size:13.5px;margin-top:2px}
+.assume p b,.ev b{display:inline;color:var(--ink);font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:1120px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .who button{all:unset;cursor:pointer;font-size:15px;font-weight:650;border-bottom:1px solid var(--line-2)}
+.card .who button:hover{border-color:var(--ink)}
+.card .who button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.card .code{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.card .test{font-size:12px;color:var(--ink-2);background:var(--bg);border-radius:6px;padding:3px 8px;align-self:flex-start}
+.card h4{font-family:var(--display);font-size:18px;font-weight:600;line-height:1.35}
+.ev{font-size:13.5px;color:var(--ink-2)}
+.card .fix{font-size:13.5px;border-top:1px solid var(--line);padding-top:10px}
+.card .fix strong,.card .askq strong{font-weight:650;margin-right:4px}
+.card .askq{font-size:12.5px;color:var(--ink-2)}
+.card .askq strong{color:var(--ink)}
+.mini{font-size:12px}
+.mini th,.mini td{padding:3px 6px}
+.mini td:first-child,.mini th:first-child{color:var(--ink-2)}
+.mini tbody tr{border-top:1px solid var(--line)}
+
+.fp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-block:22px 18px}
+@media (max-width:900px){.fp{grid-template-columns:minmax(0,1fr)}}
+.hb{display:grid;gap:5px}
+.hb-row{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;align-items:center;font-size:12.5px;cursor:pointer;border-radius:4px}
+.hb-row:hover .hb-name{color:var(--ink)}
+.hb-name{color:var(--ink-2);white-space:nowrap}
+.hb-row.me .hb-name{font-weight:700;color:var(--ink)}
+.hb-track{display:flex;height:22px;gap:2px;min-width:0}
+.hb-seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0}
+.hb-seg:first-child{border-radius:4px 0 0 4px}.hb-seg:last-child{border-radius:0 4px 4px 0}
+.hb-row.me .hb-track{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink);border-radius:4px}
+
+.v2{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:16px}
+.v2 h3{font-family:var(--display);font-size:19px;font-weight:600}
+.v2-tbl{overflow-x:auto}
+.v2-tbl table{min-width:880px;font-size:13px}
+.v2-tbl th,.v2-tbl td{white-space:normal;text-align:left;vertical-align:top;padding:9px 10px;line-height:1.5}
+.v2-tbl tbody tr{border-top:1px solid var(--line)}
+.v2-tbl td:first-child{font-weight:650;white-space:nowrap}
+.v2-tbl .pill{display:inline-block;font-size:11.5px;border:1px solid var(--line-2);border-radius:999px;padding:0 7px;margin:0 4px 4px 0;line-height:19px;white-space:nowrap}
+.steps{margin:0;padding-left:1.4em;display:grid;gap:6px;color:var(--ink-2);max-width:62em}
+.steps b{color:var(--ink)}
+
+.notes{display:grid;gap:18px}
+.notes ul{margin:0;padding-left:1.2em;display:grid;gap:6px;color:var(--ink-2);font-size:13.5px;max-width:70em}
+.notes code{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.foot{padding-block:30px 60px;font-size:12px;color:var(--muted)}
+
+.tip{position:fixed;z-index:60;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 8px 28px rgba(0,0,0,.14);max-width:320px;line-height:1.5}
+.tip .t{font-weight:650;margin-bottom:3px}
+.tip .r{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center}
+.tip .r i{display:block;height:0;border-top:2px solid var(--peer)}
+.tip .r i.sq{height:9px;border:0;border-radius:2px}
+.tip .r span{color:var(--ink-2)}
+.tip .r b{font-variant-numeric:tabular-nums;font-weight:600}
+.tip .r.me span,.tip .r.me b{color:var(--ink);font-weight:700}
+.tip .x{color:var(--muted);margin-top:3px;font-size:11.5px}
+@media (prefers-reduced-motion: reduce){.seg,.lab{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="wrap head">
+  <p class="eyebrow">财报阅读 · 房地产开发 · 2016–2025</p>
+  <h1>房企经营系统</h1>
+  <p class="lede">以万科A十年合并报表搭出初版：资金从哪里来，放进哪些经营资产，怎样变成收益，又如何回收、再投入。再拿六家同业逐一检验这个初版，看它在哪里需要修正。页面只陈列机制和证据，判断留给你。</p>
+  <p class="meta" id="meta"></p>
+</header>
+
+<nav class="bar" aria-label="公司与年份">
+  <div class="wrap bar-in">
+    <div class="ctl" id="chips" role="group" aria-label="公司"><span class="ctl-lab">公司</span></div>
+    <div class="ctl" id="years" role="group" aria-label="年份"><span class="ctl-lab">年份</span></div>
+    <button class="play" id="play" type="button">▶ 播放十年</button>
+  </div>
+</nav>
+
+<main>
+  <section class="wrap sec" id="map" style="padding-top:28px">
+    <div class="sec-head">
+      <h2 id="mapTitle">资金循环</h2>
+      <p class="sum" id="mapSum"></p>
+    </div>
+    <div class="loop">
+      <article class="st st-bs">
+        <header><span class="no">① → ②</span><h3>资金从哪里来，放进哪些资产</h3><span class="hint">点击色块查看科目</span></header>
+        <div class="ta-head"><span>资金来源（负债＋权益）</span><b id="taTotal"></b><span>经营资产</span></div>
+        <div class="ta-body" id="taBody">
+          <div class="ta-col ta-lab left" id="labS"></div>
+          <div class="ta-col" id="barS"></div>
+          <div class="ta-col" id="barA"></div>
+          <div class="ta-col ta-lab right" id="labA"></div>
+        </div>
+        <p class="st-note">左右两列等高（资产＝负债＋权益），柱高按该公司十年最大总资产缩放，所以切换年份能看到规模伸缩。色块太小时不写标签，悬停可见。</p>
+      </article>
+      <article class="st">
+        <header><span class="no">③</span><h3>资产带来多少收益</h3></header>
+        <div id="wfPL"></div>
+        <dl class="kpis" id="kpiPL"></dl>
+      </article>
+      <article class="st">
+        <header><span class="no">④</span><h3>现金如何回收、再投入</h3></header>
+        <div id="wfCF"></div>
+        <dl class="kpis" id="kpiCF"></dl>
+      </article>
+    </div>
+    <div class="below">
+      <div class="return" id="returnLine"></div>
+      <div class="strip-wrap">
+        <span class="strip-cap">总资产，点选年份</span>
+        <div class="strip" id="taStrip"></div>
+      </div>
+    </div>
+    <div class="legend fam-legend" id="famLegend"></div>
+  </section>
+
+  <section class="wrap sec" id="items">
+    <div class="sec-head">
+      <h2>哪些资产负债表科目最值得关注</h2>
+      <p>三把尺子都写在表头：规模（十年平均占总资产比例）、扩张期贡献（2016 年到总资产峰值年，该科目增量占总资产增量的比例）、收缩期贡献（峰值年到 2025 年）。点击一行，右侧给出它在循环中的角色、七家公司的对照和原始字段。</p>
+    </div>
+    <div class="items-grid">
+      <div>
+        <div class="tbl-wrap"><table id="attTable"></table></div>
+        <p class="rule">标记规则：◆规模＝十年平均占比 ≥ 10%；▲扩张＝扩张期贡献 ≥ 15%；▼收缩＝收缩期贡献 ≥ 15%；↗逆势＝总资产收缩时该科目反而增加（收缩期贡献 ≤ −5%）。实心标记表示同时满足两项及以上。</p>
+      </div>
+      <aside class="detail" id="detail" aria-live="polite"></aside>
+    </div>
+    <div class="two">
+      <figure class="fig"><figcaption>资金放在哪里<small>占总资产</small></figcaption><div class="legend" id="lgA"></div><div id="areaA"></div></figure>
+      <figure class="fig"><figcaption>资金从哪里来<small>占总资产</small></figcaption><div class="legend" id="lgS"></div><div id="areaS"></div></figure>
+    </div>
+  </section>
+
+  <section class="wrap sec" id="stages">
+    <div class="sec-head">
+      <h2>四个环节的读数</h2>
+      <p>每个环节四个比率。深色线是当前公司，灰线是其余同业；底色竖条是当前年份。悬停查看七家数值，点击图表切换年份。</p>
+      <div class="tools">
+        <label class="toggle"><input type="checkbox" id="peerToggle" checked> 显示同业</label>
+        <span class="legend"><span><i class="lk"></i><span id="lgMe">当前公司</span></span><span><i class="lk peer"></i>其余六家</span></span>
+      </div>
+    </div>
+    <div id="stageHost"></div>
+    <figure class="fig" style="margin-top:4px">
+      <figcaption id="cashCap">历年现金从哪里来、到哪里去<small>亿元；上方流入，下方流出，圆点为现金净增加</small></figcaption>
+      <div class="legend" id="lgCash"></div>
+      <div id="cashChart"></div>
+    </figure>
+  </section>
+
+  <section class="wrap sec" id="revise">
+    <div class="sec-head">
+      <h2>用同业修正初版模型</h2>
+      <p>先把从万科读出的规律写成六条假设，再让六家同业各检验一条。每张卡片给出差异的数据、对模型的修正，以及需要回到年报附注核实的问题。</p>
+    </div>
+    <div class="v1" id="v1"></div>
+    <div class="cards" id="cards"></div>
+    <div class="fp">
+      <figure class="fig"><figcaption>资产落在哪个循环<small id="fpYearA"></small></figcaption><div class="legend" id="lgFpA"></div><div class="hb" id="fpA"></div></figure>
+      <figure class="fig"><figcaption>资金由谁提供<small id="fpYearS"></small></figcaption><div class="legend" id="lgFpS"></div><div class="hb" id="fpS"></div></figure>
+    </div>
+    <div class="v2" id="v2"></div>
+  </section>
+
+  <section class="wrap sec" id="notes">
+    <div class="sec-head"><h2>数据与口径</h2></div>
+    <div class="notes">
+      <div class="tbl-wrap"><table id="provTable"></table></div>
+      <ul id="noteList"></ul>
+    </div>
+  </section>
+  <p class="wrap foot">由 <code>operating_system.py</code> 读取 <code>financial_statements.py</code> 的输出生成。重新生成：<code>python operating_system.py</code>。</p>
+</main>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(function () {
+'use strict';
+const D = /*__DATA__*/null;
+const COS = D.companies;
+const BY = Object.fromEntries(COS.map(c => [c.code, c]));
+const YEARS = COS[0].years;
+const FIRST = YEARS[0], LAST = YEARS[YEARS.length - 1];
+const VK = '000002.SZ', PL = '600048.SH', ZS = '001979.SZ', JD = '600383.SH', LD = '600606.SH', HQ = '000069.SZ', JR = '000402.SZ';
+const SHORT = { [VK]: '万科', [PL]: '保利', [ZS]: '招商蛇口', [JD]: '金地', [LD]: '绿地', [HQ]: '华侨城', [JR]: '金融街' };
+const S = { code: VK, year: LAST, item: 'inv', peers: true, sort: 'avg' };
+
+/* ---------- 分类与文字 ---------- */
+const FAM = {
+  dev: { name: '开发销售', v: '--dev' }, jv: { name: '合作项目 / 合作方', v: '--jv' }, hold: { name: '持有经营', v: '--hold' },
+  cash: { name: '现金', v: '--cash' }, debt: { name: '债权人', v: '--debt' }, eq: { name: '归母股东', v: '--eq' }, other: { name: '其他', v: '--other' }
+};
+const famColor = (f, s = 1) => s >= 1 ? `var(${FAM[f].v})` : `color-mix(in oklab, var(${FAM[f].v}) ${Math.round(s * 100)}%, var(--surface))`;
+
+const ITEMS = {
+  inv: { side: 'a', fam: 'dev', sh: 1, name: '存货', full: '存货（土地＋在建＋现房）',
+    role: '土地款、开发成本和已完工未交付的房子都记在这里，是这门生意的“在制品”。资金先变成土地，经过建设变成可交付的房子，交付时转入营业成本。它的规模和周转速度决定资金被锁住多久。',
+    ask: ['存货增加来自拿地，还是来自卖得慢？对照预付款项和“拿地与建安”现金支出。', '存货周转年数在变长还是变短？', '减值集中在哪些城市、哪一年取得的土地？（年报附注）'] },
+  prepay: { side: 'a', fam: 'dev', sh: .62, name: '预付款项', full: '预付款项（多为土地款）',
+    role: '主要是已付但尚未转入存货的土地款，以及工程预付款。拿地高峰时上升，通常领先存货变化。',
+    ask: ['预付款的峰值是否出现在存货峰值之前？', '大额预付对应哪些地块，何时转入存货？'] },
+  recv: { side: 'a', fam: 'dev', sh: .38, name: '应收/合同资产', full: '应收账款与合同资产',
+    role: '地产开发通常先收款后交付，所以应收很少。这里变大，往往说明有建筑、代建、物业等先干活后收款的业务，或者买方付款条件变松。',
+    ask: ['增长来自哪项业务（看分部信息）？', '账龄和坏账准备怎么变？'] },
+  jv_loan: { side: 'a', fam: 'jv', sh: 1, name: '其他应收款', full: '其他应收款（合作方往来等）',
+    role: '合作开发时，公司按股比把资金借给不并表的项目公司或合作方，这些钱挂在其他应收款，而不是存货；也包括土地保证金和押金。实质上是放在别人报表里的经营资金。',
+    ask: ['往来款对应哪些合作项目？项目回款后能收回多少？', '和其他应付款相比，是公司借出去的多，还是合作方放进来的多？'] },
+  jv_eq: { side: 'a', fam: 'jv', sh: .6, name: '长期股权投资', full: '长期股权投资（联营、合营）',
+    role: '对联营、合营项目公司的股本投入。这些项目的收入、存货、负债都不进合并报表，只以“投资收益”一行回到利润表。',
+    ask: ['联营合营投资收益 ÷ 平均长投，回报率是多少？', '被投项目的借款有没有公司担保？'] },
+  ip: { side: 'a', fam: 'hold', sh: 1, name: '投资性房地产', full: '投资性房地产',
+    role: '出租的商业、办公、物流仓储、长租公寓等。它不靠出售回款，靠租金和资产价值回收资金，回收周期远长于开发。',
+    ask: ['按成本法还是公允价值计量？', '租金收入能覆盖对应借款的利息吗？', '能否通过出售或公募 REITs 回收资金？'] },
+  opa: { side: 'a', fam: 'hold', sh: .6, name: '自持经营资产', full: '自持经营资产（固定资产、在建工程、无形资产、使用权资产、长期待摊、商誉）',
+    role: '酒店、景区、办公楼、使用权资产和商誉等。文旅、酒店类业务比重更高，依靠经营收入慢慢回收。',
+    ask: ['这些资产每年的经营收入和折旧各是多少？'] },
+  cash: { side: 'a', fam: 'cash', sh: 1, name: '货币资金', full: '货币资金',
+    role: '包括按规定存放在监管账户的预售资金，不全是可以自由调用的现金。它是循环里唯一能直接用来偿债的资产。',
+    ask: ['受限资金占多少（附注）？', '能覆盖一年内到期的有息负债吗？'] },
+  other_a: { side: 'a', fam: 'other', sh: 1, name: '其他资产', full: '其他资产（预缴税金、递延所得税资产等）',
+    role: '其他流动资产（主要是预缴的增值税、土地增值税）、递延所得税资产、其他非流动资产等。预缴税金随预售增加。',
+    ask: ['预缴税金是否与客户预付同步变化？'] },
+  cust: { side: 's', fam: 'dev', sh: 1, name: '客户预付', full: '客户预付（合同负债＋预收款项）',
+    role: '买房人在交房前付的房款。2018 年起记为合同负债，之前记为预收款项。它是这门生意最便宜的资金，也是未来收入的蓄水池：交付时从这里结转为营业收入。',
+    ask: ['客户预付 ÷ 存货：存货中多少已经被买房人付了款？', '客户预付 ÷ 营业收入：已售未结转够几年收入？'] },
+  supp: { side: 's', fam: 'dev', sh: .62, name: '应付账款', full: '应付票据及应付账款（施工方、供应商）',
+    role: '欠施工方、材料供应商的工程款和部分应付土地款。随建设量和付款节奏变化，销售下滑时也会被动拉长。',
+    ask: ['占比上升，是建设量增加，还是付款变慢？对照“拿地与建安”现金支出。'] },
+  tax: { side: 's', fam: 'dev', sh: .38, name: '应交税费', full: '应交税费（含土地增值税）',
+    role: '主要是已计提未缴纳的土地增值税和企业所得税。土地增值税在项目清算时才缴清，预提期间相当于一笔无息资金。出现负数表示预缴大于应缴。',
+    ask: ['土地增值税的计提与清算节奏如何？'] },
+  othpay: { side: 's', fam: 'jv', sh: 1, name: '其他应付款', full: '其他应付款（合作方往来等）',
+    role: '合作方放在并表项目里的往来款、保证金和押金等。和其他应收款互为镜像：一边是公司借给合作项目的钱，一边是合作方放进公司项目的钱。',
+    ask: ['其他应付款减去其他应收款：合作方净借给公司，还是公司净借给合作方？'] },
+  mi: { side: 's', fam: 'jv', sh: .6, name: '少数股东权益', full: '少数股东权益（合作方资本）',
+    role: '合作方在并表项目中投入的股本及其应享的留存利润。占比越高，越多项目是合作开发，利润也有更大比例归合作方。',
+    ask: ['少数股东损益占净利润多少？', '少数股东集中在哪些项目，以现金还是土地入股？'] },
+  debt: { side: 's', fam: 'debt', sh: 1, name: '有息负债', full: '有息负债（近似口径）',
+    role: '短期借款、一年内到期的非流动负债、应付短期债券、长期借款、应付债券和租赁负债之和。它是唯一需要按期付息、到期还本的资金，也是其他来源收缩时的补位者。口径为近似值，见页尾。',
+    ask: ['有息负债的增减和销售回款的增减是否反向？', '一年内到期的部分有多少，现金能否覆盖？'] },
+  other_l: { side: 's', fam: 'other', sh: 1, name: '其他负债', full: '其他负债',
+    role: '其他流动负债（含待转销项税）、其他非流动负债、长期应付款、预计负债、递延所得税负债、应付职工薪酬等。某年突然变大要查附注，可能含有息资金。',
+    ask: ['本年增量来自哪个科目？是否计息？'] },
+  eq: { side: 's', fam: 'eq', sh: 1, name: '归母权益', full: '归母股东权益',
+    role: '上市公司股东投入的股本、资本公积和累计留存利润，也包括永续债等其他权益工具。分红和亏损直接减少它；它是扣除合作方之后的回报基数。',
+    ask: ['未分配利润的变化与净利润、分红是否对得上？', '是否含永续债？永续债计入权益但要付息。'] }
+};
+const A_ORDER = ['inv', 'prepay', 'recv', 'jv_loan', 'jv_eq', 'ip', 'opa', 'cash', 'other_a'];
+const S_ORDER = ['cust', 'supp', 'tax', 'othpay', 'mi', 'debt', 'other_l', 'eq'];
+const itemColor = k => famColor(ITEMS[k].fam, ITEMS[k].sh);
+
+const FIELD_CN = {
+  inventories: '存货', money_cap: '货币资金', oth_rcv_total: '其他应收款合计', oth_receiv: '其他应收款', int_receiv: '应收利息', div_receiv: '应收股利',
+  lt_eqt_invest: '长期股权投资', invest_real_estate: '投资性房地产', prepayment: '预付款项', fix_assets_total: '固定资产合计', fix_assets: '固定资产',
+  cip_total: '在建工程合计', cip: '在建工程', intan_assets: '无形资产', use_right_assets: '使用权资产', lt_amor_exp: '长期待摊费用', goodwill: '商誉',
+  accounts_receiv_bill: '应收票据及应收账款', accounts_receiv: '应收账款', notes_receiv: '应收票据', contract_assets: '合同资产', lt_rec: '长期应收款',
+  contract_liab: '合同负债', adv_receipts: '预收款项', accounts_pay: '应付票据及应付账款', acct_payable: '应付账款', notes_payable: '应付票据',
+  oth_pay_total: '其他应付款合计', oth_payable: '其他应付款', int_payable: '应付利息', div_payable: '应付股利', taxes_payable: '应交税费',
+  st_borr: '短期借款', non_cur_liab_due_1y: '一年内到期的非流动负债', st_bonds_payable: '应付短期债券', lt_borr: '长期借款', bond_payable: '应付债券',
+  lease_liab: '租赁负债', minority_int: '少数股东权益', total_hldr_eqy_exc_min_int: '归母股东权益', oth_eqt_tools: '其他权益工具',
+  cap_rese: '资本公积', surplus_rese: '盈余公积', undistr_porfit: '未分配利润', oth_cur_liab: '其他流动负债', oth_ncl: '其他非流动负债',
+  lt_payable: '长期应付款', estimated_liab: '预计负债', defer_tax_liab: '递延所得税负债', payroll_payable: '应付职工薪酬',
+  oth_cur_assets: '其他流动资产', defer_tax_assets: '递延所得税资产', oth_nca: '其他非流动资产', trad_asset: '交易性金融资产',
+  oth_eq_invest: '其他权益工具投资', oth_illiq_fin_assets: '其他非流动金融资产'
+};
+
+/* ---------- 工具 ---------- */
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) { if (k === 'fill' || k === 'stroke') e.style.setProperty(k, attrs[k]); else e.setAttribute(k, attrs[k]); }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ok = v => v != null && isFinite(v);
+const nf0 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const yi = v => !ok(v) ? '—' : (Math.abs(v) >= 100 ? nf0.format(v) : nf1.format(v)).replace('-', '−');
+const pct = (v, d = 1) => !ok(v) ? '—' : ((v * 100).toFixed(d) + '%').replace('-', '−');
+const mean = a => { const v = a.filter(ok); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+const span = (a, f) => { const v = a.filter(ok); return v.length ? `${f(Math.min(...v))}–${f(Math.max(...v))}` : '—'; };
+const range = (a, b) => YEARS.filter(y => y >= a && y <= b);
+const B = (c, y, k) => BY[c].bs[y][k];
+const R = (c, y, k) => BY[c].ratios[y][k];
+const P = (c, y, k) => BY[c].pl[y][k];
+const F = (c, y, k) => BY[c].cf[y][k];
+const sh = (c, y, k) => B(c, y, k) / B(c, y, 'ta');
+const x2 = v => !ok(v) ? '—' : v.toFixed(2);
+const yr1 = v => !ok(v) ? '—' : v.toFixed(1);
+
+function fmtBy(f, v, step) {
+  if (!ok(v)) return '—';
+  if (step != null) {
+    if (f === 'pct') { const d = Math.max(0, -Math.floor(Math.log10(step * 100 + 1e-12))); return (v * 100).toFixed(d).replace('-', '−') + '%'; }
+    const d = Math.max(0, -Math.floor(Math.log10(step + 1e-12)));
+    return (Math.abs(v) >= 1000 ? nf0.format(v) : v.toFixed(d)).replace('-', '−');
+  }
+  switch (f) {
+    case 'pct': return pct(v);
+    case 'x2': return x2(v).replace('-', '−') + ' 倍';
+    case 'yr': return v.toFixed(2).replace('-', '−') + ' 年';
+    case 'idx': return v.toFixed(0);
+    case 'yi': return yi(v) + ' 亿';
+    default: return String(v);
+  }
+}
+function shortFmt(f, v) {
+  if (!ok(v)) return '—';
+  const t = f === 'pct' ? (v * 100).toFixed(1) + '%' : f === 'idx' ? v.toFixed(0) : f === 'yr' ? v.toFixed(1) : v.toFixed(2);
+  return t.replace('-', '−');
+}
+function niceTicks(lo, hi, n) {
+  if (lo === hi) { hi = lo + 1; }
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), e = raw / mag;
+  const step = (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1) * mag;
+  const a = Math.floor(lo / step + 1e-9) * step, b = Math.ceil(hi / step - 1e-9) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(+v.toFixed(10));
+  return { lo: a, hi: b, step, ticks: t };
+}
+
+/* 提示框 */
+const tip = $('#tip');
+function placeTip(x, y) {
+  const r = tip.getBoundingClientRect(), pad = 14;
+  let L = x + pad, T = y + pad;
+  if (L + r.width > innerWidth - 8) L = x - r.width - pad;
+  if (T + r.height > innerHeight - 8) T = y - r.height - pad;
+  tip.style.left = Math.max(8, L) + 'px'; tip.style.top = Math.max(8, T) + 'px';
+}
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  if (ev && ev.clientX != null && ev.type !== 'focus') placeTip(ev.clientX, ev.clientY);
+  else if (ev && ev.target) { const r = ev.target.getBoundingClientRect(); placeTip(r.right, r.top); }
+}
+function hideTip() { tip.hidden = true; }
+function bindTip(node, fn) {
+  node.addEventListener('pointermove', ev => showTip(fn(), ev));
+  node.addEventListener('pointerleave', hideTip);
+  node.addEventListener('focus', ev => showTip(fn(), ev));
+  node.addEventListener('blur', hideTip);
+}
+const tipRow = (key, name, val, me) => `<div class="r${me ? ' me' : ''}">${key}<span>${esc(name)}</span><b>${val}</b></div>`;
+const lineKey = (color, dash) => `<i style="border-top-color:${color}${dash ? ';border-top-style:dashed' : ''}"></i>`;
+const sqKey = color => `<i class="sq" style="background:${color}"></i>`;
+
+/* ---------- 图表 ---------- */
+function linePath(vals, X, Y) {
+  let d = '', pen = false;
+  vals.forEach((v, i) => { if (!ok(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
+  return d;
+}
+function lineChart(host, o) {
+  host.textContent = '';
+  const W = Math.max(220, host.clientWidth || 300), H = o.height || 132;
+  const m = { t: 10, r: o.endLabel === false ? 10 : 60, b: 20, l: 40 };
+  const n = YEARS.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const all = o.series.flatMap(s => s.values).filter(ok);
+  if (!all.length) { host.append(h('p', 'st-note', '无数据')); return; }
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (o.zero !== false) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const T = niceTicks(lo, hi, o.ticks || 4);
+  const X = i => m.l + iw * i / (n - 1), Y = v => m.t + ih * (1 - (v - T.lo) / (T.hi - T.lo));
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label || '' }, host);
+  const yi_ = YEARS.indexOf(S.year), bw = iw / (n - 1);
+  if (yi_ >= 0) el('rect', { class: 'yband', x: X(yi_) - bw / 2, y: m.t, width: bw, height: ih }, svg);
+  T.ticks.forEach(t => {
+    el('line', { class: 'gl' + (t === 0 ? ' base' : ''), x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+    el('text', { class: 'tk', x: m.l - 6, y: Y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = fmtBy(o.f, t, T.step);
+  });
+  const every = bw < 24 ? 3 : bw < 36 ? 2 : 1;
+  YEARS.forEach((y, i) => { if ((n - 1 - i) % every) return; el('text', { class: 'tk', x: X(i), y: H - 5, 'text-anchor': 'middle' }, svg).textContent = "'" + y.slice(2); });
+  const order = [...o.series].sort((a, b) => (a.emph ? 1 : 0) - (b.emph ? 1 : 0));
+  order.forEach(s => {
+    const p = el('path', { d: linePath(s.values, X, Y), class: s.emph ? 'mainline' : 'peerline' }, svg);
+    if (s.color) p.style.stroke = s.color;
+    if (s.dash) { p.setAttribute('stroke-dasharray', '5 4'); p.style.strokeWidth = '2'; }
+  });
+  o.series.filter(s => s.emph).forEach(s => {
+    let i = s.values.length - 1; while (i >= 0 && !ok(s.values[i])) i--;
+    if (i < 0) return;
+    const c = el('circle', { class: 'dot', cx: X(i), cy: Y(s.values[i]), r: 4 }, svg);
+    if (s.color) c.style.fill = s.color;
+    if (o.endLabel !== false) el('text', { class: 'endlab', x: X(i) + 8, y: Y(s.values[i]) + 4 }, svg).textContent = shortFmt(o.f, s.values[i]);
+  });
+  const cross = el('line', { class: 'cross', y1: m.t, y2: m.t + ih, visibility: 'hidden' }, svg);
+  const hit = el('rect', { x: m.l - 10, y: 0, width: iw + 20, height: H, fill: 'transparent' }, svg);
+  const pick = ev => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left - m.l) / iw * (n - 1)))); };
+  hit.addEventListener('pointermove', ev => {
+    const i = pick(ev);
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    const rows = o.series.map(s => ({ s, v: s.values[i] })).sort((a, b) => (ok(b.v) ? b.v : -Infinity) - (ok(a.v) ? a.v : -Infinity));
+    showTip(`<div class="t">${YEARS[i]} 年 · ${esc(o.label || '')}</div>` + rows.map(r => tipRow(lineKey(r.s.color || (r.s.emph ? 'var(--ink)' : 'var(--peer)'), r.s.dash), r.s.name, fmtBy(o.f, r.v), r.s.emph)).join(''), ev);
+  });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  hit.addEventListener('click', ev => setYear(YEARS[pick(ev)]));
+  hit.style.cursor = 'pointer';
+}
+
+function columns(host, o) {
+  host.textContent = '';
+  const W = Math.max(220, host.clientWidth || 300), H = 118, m = { t: 8, r: 6, b: 20, l: 44 };
+  const n = YEARS.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const T = niceTicks(Math.min(0, ...o.values.filter(ok)), Math.max(0, ...o.values.filter(ok)), 3);
+  const Y = v => m.t + ih * (1 - (v - T.lo) / (T.hi - T.lo)), band = iw / n, bw = Math.min(22, band * .62);
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label }, host);
+  T.ticks.forEach(t => {
+    el('line', { class: 'gl' + (t === 0 ? ' base' : ''), x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+    el('text', { class: 'tk', x: m.l - 6, y: Y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = fmtBy('yi', t, T.step);
+  });
+  YEARS.forEach((y, i) => {
+    const v = o.values[i], cx = m.l + band * (i + .5);
+    if ((n - 1 - i) % (band < 26 ? 2 : 1) === 0) el('text', { class: 'tk', x: cx, y: H - 5, 'text-anchor': 'middle' }, svg).textContent = "'" + y.slice(2);
+    if (!ok(v)) return;
+    const y0 = Y(0), y1 = Y(v), x = cx - bw / 2, r = Math.min(4, Math.abs(y0 - y1));
+    const d = v >= 0
+      ? `M${x} ${y0}V${y1 + r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 + r}V${y0}Z`
+      : `M${x} ${y0}V${y1 - r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 - r}V${y0}Z`;
+    el('path', { d, fill: y === S.year ? o.color : `color-mix(in oklab, ${o.color} 45%, var(--surface))` }, svg);
+    const hit = el('rect', { x: cx - band / 2, y: m.t, width: band, height: ih, fill: 'transparent', tabindex: 0 }, svg);
+    hit.style.cursor = 'pointer';
+    bindTip(hit, () => `<div class="t">${y} 年</div>` + tipRow(sqKey(o.color), o.label, fmtBy('yi', v), true));
+    hit.addEventListener('click', () => setYear(y));
+  });
+}
+
+function stackedArea(host, o) {
+  host.textContent = '';
+  const W = Math.max(240, host.clientWidth || 400), H = 210, narrow = W < 460;
+  const m = { t: 6, r: narrow ? 8 : 92, b: 20, l: 36 }, n = YEARS.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = i => m.l + iw * i / (n - 1), Y = v => m.t + ih * v;
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label }, host);
+  const shares = YEARS.map(y => { const vals = o.keys.map(k => Math.max(0, o.get(y, k))); const tot = vals.reduce((a, b) => a + b, 0); return vals.map(v => v / tot); });
+  const cum = shares.map(row => { let c = 0; return row.map(v => { const a = c; c += v; return [a, c]; }); });
+  o.keys.forEach((k, j) => {
+    let d = 'M' + YEARS.map((_, i) => X(i).toFixed(1) + ' ' + Y(cum[i][j][0]).toFixed(1)).join('L');
+    d += 'L' + YEARS.map((_, i) => i).reverse().map(i => X(i).toFixed(1) + ' ' + Y(cum[i][j][1]).toFixed(1)).join('L') + 'Z';
+    el('path', { d, class: 'area', fill: itemColor(k) }, svg);
+    if (!narrow) {
+      const [a, b] = cum[n - 1][j];
+      if ((b - a) * ih >= 13) el('text', { class: 'tk', x: X(n - 1) + 6, y: Y((a + b) / 2) + 3.5 }, svg).textContent = ITEMS[k].name;
+    }
+  });
+  [0, .25, .5, .75, 1].forEach(t => el('text', { class: 'tk', x: m.l - 6, y: Y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = Math.round((1 - t) * 100) + '%');
+  YEARS.forEach((y, i) => { if (narrow && (n - 1 - i) % 2) return; el('text', { class: 'tk', x: X(i), y: H - 5, 'text-anchor': 'middle' }, svg).textContent = "'" + y.slice(2); });
+  const yi_ = YEARS.indexOf(S.year);
+  el('line', { class: 'cross', x1: X(yi_), x2: X(yi_), y1: m.t, y2: m.t + ih, 'stroke-dasharray': '0' }, svg).style.stroke = 'var(--ink)';
+  const cross = el('line', { class: 'cross', y1: m.t, y2: m.t + ih, visibility: 'hidden' }, svg);
+  const hit = el('rect', { x: m.l - 8, y: 0, width: iw + 16, height: H, fill: 'transparent' }, svg);
+  const pick = ev => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left - m.l) / iw * (n - 1)))); };
+  hit.addEventListener('pointermove', ev => {
+    const i = pick(ev); cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    const y = YEARS[i];
+    showTip(`<div class="t">${y} 年 · ${esc(BY[S.code].name)}</div>` + o.keys.map(k => tipRow(sqKey(itemColor(k)), ITEMS[k].name, pct(o.get(y, k) / B(S.code, y, 'ta')), false)).join(''), ev);
+  });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  hit.addEventListener('click', ev => setYear(YEARS[pick(ev)]));
+  hit.style.cursor = 'pointer';
+}
+
+function waterfall(host, steps, lo, hi) {
+  host.textContent = '';
+  const X = v => (v - lo) / (hi - lo || 1) * 100;
+  const box = h('div', 'wf');
+  steps.forEach(s => {
+    const row = h('div', 'wf-row' + (s.total ? ' is-total' : '') + (s.sub ? ' is-sub' : ''));
+    row.tabIndex = 0;
+    row.append(h('span', 'wf-lab', s.label));
+    const tr = h('span', 'wf-track');
+    const z = h('i', 'wf-zero'); z.style.left = X(0) + '%'; tr.append(z);
+    const bar = h('i', 'wf-bar');
+    const a = Math.min(s.from, s.to), b = Math.max(s.from, s.to);
+    bar.style.left = X(a) + '%'; bar.style.width = Math.max(.35, X(b) - X(a)) + '%'; bar.style.background = s.color;
+    tr.append(bar); row.append(tr);
+    row.append(h('span', 'wf-val', (s.signed && s.value > 0 ? '+' : '') + yi(s.value)));
+    bindTip(row, () => `<div class="t">${esc(s.label)}</div>` + tipRow(sqKey(s.color), S.year + ' 年', yi(s.value) + ' 亿', true) + (s.note ? `<div class="x">${esc(s.note)}</div>` : ''));
+    box.append(row);
+  });
+  host.append(box);
+}
+
+/* ---------- 交互状态 ---------- */
+function setYear(y) { if (y === S.year) return; S.year = y; renderAll(); }
+function setCompany(c) { if (c === S.code) return; S.code = c; renderAll(); }
+function setItem(k) { S.item = k; renderMapSelection(); renderTable(); renderDetail(); }
+
+function renderControls() {
+  const chips = $('#chips'), years = $('#years');
+  if (!chips.querySelector('.chip')) {
+    COS.forEach(c => { const b = h('button', 'chip', c.name); b.type = 'button'; b.dataset.code = c.code; b.onclick = () => setCompany(c.code); chips.append(b); });
+    YEARS.forEach(y => { const b = h('button', 'yr', "'" + y.slice(2)); b.type = 'button'; b.dataset.y = y; b.setAttribute('aria-label', y + ' 年'); b.onclick = () => setYear(y); years.append(b); });
+  }
+  chips.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.code === S.code));
+  years.querySelectorAll('.yr').forEach(b => b.setAttribute('aria-pressed', b.dataset.y === S.year));
+}
+
+/* ---------- ①② 资产负债表 ---------- */
+const MAP = { built: false, seg: {}, lab: {} };
+function buildTAcct() {
+  [['s', S_ORDER, '#barS', '#labS'], ['a', A_ORDER, '#barA', '#labA']].forEach(([side, order, bar, lab]) => {
+    order.forEach(k => {
+      const b = h('button', 'seg'); b.type = 'button'; b.style.background = itemColor(k); b.setAttribute('aria-label', ITEMS[k].full);
+      b.onclick = () => setItem(k);
+      bindTip(b, () => segTip(k));
+      $(bar).append(b); MAP.seg[k] = b;
+      const l = h('div', 'lab'); $(lab).append(l); MAP.lab[k] = l;
+      l.style.cursor = 'pointer'; l.onclick = () => setItem(k);
+    });
+  });
+  MAP.built = true;
+}
+function segTip(k) {
+  const c = BY[S.code], b = c.bs[S.year], i = YEARS.indexOf(S.year), prev = i > 0 ? c.bs[YEARS[i - 1]][k] : c.bs2015[k];
+  const chg = ok(prev) && prev !== 0 ? (b[k] - prev) / Math.abs(prev) : null;
+  return `<div class="t">${esc(ITEMS[k].full)}</div>` + tipRow(sqKey(itemColor(k)), S.year + ' 年末', yi(b[k]) + ' 亿', true)
+    + tipRow('<i></i>', '占总资产', pct(b[k] / b.ta), false) + tipRow('<i></i>', '同比', chg == null ? '—' : (chg > 0 ? '+' : '') + pct(chg), false)
+    + (b[k] < 0 ? '<div class="x">负值，图中不画出</div>' : '') + '<div class="x">点击查看机制说明</div>';
+}
+function renderTAcct() {
+  if (!MAP.built) buildTAcct();
+  const c = BY[S.code], b = c.bs[S.year];
+  const maxTA = Math.max(...YEARS.map(y => c.bs[y].ta));
+  const maxH = innerWidth < 700 ? 330 : 410, Hs = maxH * b.ta / maxTA;
+  $('#taBody').style.height = maxH + 'px';
+  $('#taTotal').textContent = '总资产 ' + yi(b.ta) + ' 亿';
+  [S_ORDER, A_ORDER].forEach(order => {
+    const tot = order.reduce((s, k) => s + Math.max(0, b[k]), 0);
+    let y = maxH - Hs;
+    order.forEach(k => {
+      const v = Math.max(0, b[k]), hp = v / tot * Hs, seg = MAP.seg[k], lab = MAP.lab[k];
+      seg.style.top = y + 'px'; seg.style.height = Math.max(0, hp - 2) + 'px';
+      seg.tabIndex = hp > 2 ? 0 : -1;
+      lab.style.top = (y + hp / 2) + 'px';
+      const share = pct(b[k] / b.ta);
+      const opts = hp >= 30 ? [`<b>${esc(ITEMS[k].name)}</b><br><span>${yi(b[k])} 亿 · ${share}</span>`, `<b>${esc(ITEMS[k].name)}</b><br><span>${share}</span>`]
+        : hp >= 16 ? [`<b>${esc(ITEMS[k].name)}</b> <span>${share}</span>`, `<b>${esc(ITEMS[k].name)}</b>`] : [];
+      let shown = false;
+      for (const html of opts) { lab.innerHTML = html; if (lab.scrollWidth <= lab.clientWidth + 1) { shown = true; break; } }
+      lab.style.opacity = shown ? 1 : 0;
+      lab.style.pointerEvents = shown ? 'auto' : 'none';
+      y += hp;
+    });
+  });
+  renderMapSelection();
+}
+function renderMapSelection() {
+  Object.entries(MAP.seg).forEach(([k, s]) => s.classList.toggle('on', k === S.item));
+  Object.entries(MAP.lab).forEach(([k, l]) => l.classList.toggle('on', k === S.item));
+}
+
+/* ---------- ③④ 瀑布 ---------- */
+function plSteps(p) {
+  const st = []; let r = 0;
+  const add = (label, v, color, note) => { st.push({ label, value: v, from: r, to: r + v, color, signed: true, note }); r += v; };
+  const tot = (label, v, color, extra) => { st.push(Object.assign({ label, value: v, from: 0, to: v, color, total: true }, extra)); r = v; };
+  tot('营业收入', p.rev, famColor('dev'), { note: '交付结转的房款为主' });
+  add('营业成本', -p.cogs, famColor('dev', .5), '土地与建安成本随交付结转');
+  tot('毛利', p.gp, 'var(--ink-2)');
+  add('税金及附加', -p.tax_sur, famColor('dev', .35), '含土地增值税');
+  add('销售管理研发', -p.sga, famColor('other'));
+  add('财务费用', -p.fin, famColor('debt', .7), '开发项目的借款利息通常资本化进存货，这里只是费用化部分');
+  add('减值损失', -p.impair, famColor('other'), '资产减值＋信用减值，取自现金流量表补充资料');
+  add('投资收益', p.inv_inc, famColor('jv'), ok(p.jv_inc) ? `其中联营合营 ${yi(p.jv_inc)} 亿` : '快照未提供联营合营部分');
+  add('其他损益', p.fv + p.other_pl, famColor('other'), '公允价值变动、资产处置、其他收益等');
+  tot('营业利润', p.op, 'var(--ink-2)');
+  add('营业外与所得税', p.ni - p.op, famColor('other'));
+  tot('净利润', p.ni, 'var(--ink)');
+  st.push({ label: '归合作方', value: p.ni_m, from: 0, to: p.ni_m, color: famColor('jv', .6), total: true, sub: true, note: '少数股东损益' });
+  st.push({ label: '归母', value: p.ni_p, from: 0, to: p.ni_p, color: famColor('eq'), total: true, sub: true, note: '归属于母公司股东的净利润' });
+  return st;
+}
+function cfSteps(f) {
+  const st = []; let r = 0;
+  const add = (label, v, color, note) => { st.push({ label, value: v, from: r, to: r + v, color, signed: true, note }); r += v; };
+  const tot = (label, v, color, note) => { st.push({ label, value: v, from: 0, to: v, color, total: true, note }); r = v; };
+  add('销售回款', f.sale_cash, famColor('dev'), '销售商品、提供劳务收到的现金，含预售款');
+  add('拿地与建安', -f.goods_paid, famColor('dev', .5), '购买商品、接受劳务支付的现金，含土地款');
+  add('税费', -f.tax_paid, famColor('dev', .35));
+  add('职工薪酬', -f.staff_paid, famColor('other'));
+  add('其他经营往来', f.oth_op_net, famColor('other'), '含与合作方的经营性往来');
+  tot('经营现金净额', f.cfo, 'var(--ink-2)');
+  add('投资净额', f.cfi, famColor('jv', .55), `投资支付 ${yi(f.inv_out)}，购建长期资产 ${yi(f.capex)}，收回与收益 ${yi(f.inv_in)}`);
+  add('借款与发债', f.borrow, famColor('debt'));
+  add('偿还债务', -f.repay, famColor('debt', .55));
+  add('分红与付息', -f.div_int, famColor('debt', .35), `其中付给少数股东 ${yi(f.div_mi)} 亿`);
+  add('合作方投入', f.mi_in, famColor('jv'), '子公司吸收少数股东投资');
+  add('母公司吸收投资', f.eq_in, famColor('eq'), '可能含永续债');
+  add('其他筹资', f.cff - (f.borrow - f.repay - f.div_int + f.mi_in + f.eq_in), famColor('other'));
+  tot('现金净增加', f.d_cash, 'var(--ink)', '含汇率影响');
+  return st;
+}
+function domainOf(steps) {
+  let lo = 0, hi = 0;
+  steps.forEach(s => { lo = Math.min(lo, s.from, s.to); hi = Math.max(hi, s.from, s.to); });
+  return [lo, hi];
+}
+function kpis(host, list) {
+  host.textContent = '';
+  list.forEach(([k, v]) => { const d = h('div'); d.append(h('dt', null, k), h('dd', 'num', v)); host.append(d); });
+}
+
+function renderMap() {
+  const c = BY[S.code], y = S.year, b = c.bs[y], p = c.pl[y], f = c.cf[y], r = c.ratios[y];
+  $('#mapTitle').textContent = `${c.name} · ${y} 年的资金循环`;
+  const t = b.ta, q = v => Math.round(v / t * 100);
+  $('#mapSum').innerHTML = `${y} 年末，${esc(c.name)}每 100 元资产里，约 <b>${q(b.inv + b.prepay + b.recv)}</b> 元在开发链条上（存货、预付、应收），<b>${q(b.jv_loan + b.jv_eq)}</b> 元投在合作项目（其他应收款、长期股权投资），<b>${q(b.ip + b.opa)}</b> 元是持有经营资产，<b>${q(b.cash)}</b> 元是货币资金。这些钱约 <b>${q(b.cust + b.supp + b.tax)}</b> 元由客户、施工方和未缴税款提供，<b>${q(b.othpay + b.mi)}</b> 元来自合作方，<b>${q(b.debt)}</b> 元来自债权人，<b>${q(b.eq)}</b> 元属于上市公司股东。`;
+  renderTAcct();
+  const sp = plSteps(p), sc = cfSteps(f);
+  waterfall($('#wfPL'), sp, ...domainOf(sp));
+  waterfall($('#wfCF'), sc, ...domainOf(sc));
+  kpis($('#kpiPL'), [['毛利率', pct(r.gm)], ['净利率', pct(r.npm)], ['归母 ROE', pct(r.roe)]]);
+  kpis($('#kpiCF'), [['回款 ÷ 收入', x2(r.collect)], ['再投入率', pct(r.reinvest, 0)], ['现金短债比', x2(r.cash_st)]]);
+  $('#returnLine').innerHTML = `<span><b>↺ 回到 ①：</b>当年销售回款 <b>${yi(f.sale_cash)}</b> 亿，其中 <b>${pct(r.reinvest, 0)}</b>（${yi(f.goods_paid)} 亿）又付给了土地和建安；新借入与发债 <b>${yi(f.borrow)}</b> 亿，偿还 <b>${yi(f.repay)}</b> 亿，分红与付息 <b>${yi(f.div_int)}</b> 亿；合作方投入 <b>${yi(f.mi_in)}</b> 亿。</span><span>存量与流量对照：总资产 ${yi(b.ta)} 亿，约等于 <b>${yr1(b.ta / p.rev)}</b> 年营业收入、<b>${yr1(b.ta / f.sale_cash)}</b> 年销售回款。</span>`;
+  const strip = $('#taStrip'); strip.textContent = '';
+  const mx = Math.max(...YEARS.map(z => c.bs[z].ta));
+  YEARS.forEach(z => {
+    const bt = h('button'); bt.type = 'button'; bt.setAttribute('aria-pressed', z === y); bt.setAttribute('aria-label', `${z} 年，总资产 ${yi(c.bs[z].ta)} 亿`);
+    const i = h('i'); i.style.height = Math.max(3, 46 * c.bs[z].ta / mx) + 'px';
+    bt.append(i, h('span', null, "'" + z.slice(2)));
+    bt.onclick = () => setYear(z);
+    bindTip(bt, () => `<div class="t">${z} 年末</div>` + tipRow(sqKey('var(--ink)'), '总资产', yi(c.bs[z].ta) + ' 亿', true) + tipRow('<i></i>', '营业收入', yi(c.pl[z].rev) + ' 亿', false));
+    strip.append(bt);
+  });
+}
+
+/* ---------- 科目表与详情 ---------- */
+const COLS = [
+  { k: 'cur', t: () => S.year + ' 占比', s: '占总资产' },
+  { k: 'avg', t: () => '十年均值', s: '规模' },
+  { k: 'up', t: () => '扩张期贡献', s: () => `2016→${BY[S.code].attention.peak_year}` },
+  { k: 'dn', t: () => '收缩期贡献', s: () => `${BY[S.code].attention.peak_year}→2025` }
+];
+function flagsOf(r) {
+  const f = [];
+  if (r.avg >= .10) f.push(['◆', '规模：十年平均占比 ≥ 10%']);
+  if (ok(r.up) && r.up >= .15) f.push(['▲', '扩张主力：扩张期贡献 ≥ 15%']);
+  if (ok(r.dn) && r.dn >= .15) f.push(['▼', '收缩主力：收缩期贡献 ≥ 15%']);
+  if (ok(r.dn) && r.dn <= -.05) f.push(['↗', '逆势增加：总资产收缩时该科目增加']);
+  return f;
+}
+function sparkline(vals, color) {
+  const W = 84, H = 22, svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+  const mx = Math.max(...vals.filter(ok), .01), X = i => 2 + (W - 8) * i / (vals.length - 1), Y = v => H - 3 - (H - 6) * Math.max(0, v) / mx;
+  el('path', { d: linePath(vals, X, Y), fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, svg);
+  const i = YEARS.indexOf(S.year);
+  el('circle', { cx: X(i), cy: Y(vals[i]), r: 3, fill: color, stroke: 'var(--surface)', 'stroke-width': 1.5 }, svg);
+  return svg;
+}
+function renderTable() {
+  const c = BY[S.code], att = c.attention.items, tb = $('#attTable');
+  tb.textContent = '';
+  const head = h('thead'), tr = h('tr');
+  const th0 = h('th'); th0.innerHTML = '科目'; tr.append(th0);
+  COLS.forEach(col => {
+    const th = h('th'); const b = h('button', 'sort'); b.type = 'button';
+    b.innerHTML = `${esc(col.t())}<small>${esc(typeof col.s === 'function' ? col.s() : col.s)}</small>`;
+    b.onclick = () => { S.sort = col.k; renderTable(); };
+    if (S.sort === col.k) th.setAttribute('aria-sort', 'descending');
+    th.append(b); tr.append(th);
+  });
+  tr.append(h('th', null, '占比走势'), h('th', null, '标记'));
+  head.append(tr); tb.append(head);
+  const body = h('tbody');
+  [['资产端 · 资金放在哪里', A_ORDER], ['来源端 · 资金从哪里来', S_ORDER]].forEach(([title, order]) => {
+    const g = h('tr', 'grp'); const td = h('td', null, title); td.colSpan = 7; g.append(td); body.append(g);
+    const rows = order.map(k => ({ k, cur: c.bs[S.year][k] / c.bs[S.year].ta, avg: att[k].avg_share, up: att[k].up_contrib, dn: att[k].down_contrib }));
+    rows.sort((a, b) => (ok(b[S.sort]) ? b[S.sort] : -9) - (ok(a[S.sort]) ? a[S.sort] : -9));
+    rows.forEach(r => {
+      const row = h('tr'); row.tabIndex = 0; if (r.k === S.item) row.classList.add('on');
+      const n = h('td'); const nm = h('span', 'nm'); const sw = h('i', 'sw'); sw.style.background = itemColor(r.k); nm.append(sw, h('span', null, ITEMS[r.k].name)); n.append(nm); row.append(n);
+      [r.cur, r.avg, r.up, r.dn].forEach(v => row.append(h('td', ok(v) && v < 0 ? 'neg' : null, ok(v) ? pct(v) : '—')));
+      const sp = h('td'); sp.append(sparkline(YEARS.map(y => c.bs[y][r.k] / c.bs[y].ta), itemColor(r.k))); row.append(sp);
+      const fl = h('td'); const box = h('span', 'flags'); const fs = flagsOf(r);
+      fs.forEach(([g, t]) => { const s = h('span', 'flag' + (fs.length >= 2 ? ' strong' : ''), g); s.title = t; s.setAttribute('aria-label', t); box.append(s); }); fl.append(box); row.append(fl);
+      row.onclick = () => setItem(r.k);
+      row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setItem(r.k); } };
+      body.append(row);
+    });
+  });
+  tb.append(body);
+}
+function renderDetail() {
+  const k = S.item, it = ITEMS[k], c = BY[S.code], y = S.year, b = c.bs[y], d = $('#detail');
+  const i = YEARS.indexOf(y), prev = i > 0 ? c.bs[YEARS[i - 1]][k] : c.bs2015[k];
+  const chg = ok(prev) && prev !== 0 ? (b[k] - prev) / Math.abs(prev) : null;
+  d.textContent = '';
+  const hd = h('div', 'd-head'); const sw = h('i', 'sw'); sw.style.background = itemColor(k); sw.style.width = sw.style.height = '12px';
+  hd.append(sw, h('h3', null, it.full), h('span', 'tag', FAM[it.fam].name), h('span', 'tag', it.side === 'a' ? '资产端' : '来源端'));
+  const big = h('div', 'd-big'); big.innerHTML = `<b>${yi(b[k])} 亿</b><span>${esc(c.name)} ${y} 年末 · 占总资产 ${pct(b[k] / b.ta)} · 同比 ${chg == null ? '—' : (chg > 0 ? '+' : '') + pct(chg)}</span>`;
+  d.append(hd, big, h('p', 'd-role', it.role));
+  const c1 = h('div'); c1.append(h('div', 'd-cap', '占总资产比例 · 七家公司'));
+  const ch1 = h('div'); c1.append(ch1); d.append(c1);
+  const c2 = h('div'); c2.append(h('div', 'd-cap', `金额（亿元）· ${c.name}`));
+  const ch2 = h('div'); c2.append(ch2); d.append(c2);
+  lineChart(ch1, { label: it.name + ' ÷ 总资产', f: 'pct', height: 128, series: COS.map(co => ({ name: co.name, emph: co.code === S.code, values: YEARS.map(z => co.bs[z][k] / co.bs[z].ta) })) });
+  columns(ch2, { label: it.name, color: itemColor(k), values: YEARS.map(z => c.bs[z][k]) });
+  const fields = c.detail[y][k] || {};
+  const fk = Object.keys(fields);
+  if (fk.length) {
+    const wrap = h('div'); wrap.append(h('div', 'd-cap', `${y} 年原始字段（亿元）`));
+    const t = h('table', 'd-fields'); const tbd = h('tbody');
+    fk.forEach(f => { const r = h('tr'); const a = h('td'); a.textContent = FIELD_CN[f] || f; a.append(h('code', null, f)); r.append(a, h('td', null, yi(fields[f]))); tbd.append(r); });
+    t.append(tbd); wrap.append(t); d.append(wrap);
+  }
+  const aw = h('div'); aw.append(h('div', 'd-cap', '可以追问'));
+  const ul = h('ul', 'ask'); it.ask.forEach(a => ul.append(h('li', null, a))); aw.append(ul); d.append(aw);
+  d.append(h('p', 'prov', `来源：${c.code} balancesheet ${y}1231 · _row_hash ${c.hashes[y].balancesheet}`));
+}
+function renderAreas() {
+  const c = BY[S.code];
+  stackedArea($('#areaA'), { label: '资产结构', keys: A_ORDER, get: (y, k) => c.bs[y][k] });
+  stackedArea($('#areaS'), { label: '资金来源结构', keys: S_ORDER, get: (y, k) => c.bs[y][k] });
+}
+function legendItems(host, keys) {
+  host.textContent = '';
+  keys.forEach(k => { const s = h('span'); const sw = h('i', 'sw'); sw.style.background = itemColor(k); s.append(sw, document.createTextNode(ITEMS[k].name)); host.append(s); });
+}
+
+/* ---------- 四个环节 ---------- */
+const STAGES = [
+  { id: 'in', no: '①', t: '投入：钱由谁出', q: '每一元经营资产背后，客户、施工方、合作方、债权人、股东各出了多少？哪一类来源在扩张，哪一类在撤出？', m: [
+    { k: 'cust_cover', n: '客户预付 ÷ 存货', s: '存货中已被买房人付款的部分', f: 'pct' },
+    { k: 'opm', n: '经营性占款 ÷ 总资产', s: '客户预付＋应付账款＋其他应付款＋应交税费', f: 'pct' },
+    { k: 'debt_ta', n: '有息负债 ÷ 总资产', s: '借款、债券、一年内到期、租赁负债', f: 'pct' },
+    { k: 'mi_share', n: '少数股东权益 ÷ 全部权益', s: '合作方在并表项目里的资本', f: 'pct' }] },
+  { id: 'cv', no: '②', t: '转化：钱变成什么资产、多快', q: '资金沉淀为土地与在建、合作项目还是持有物业？在存货里停留多久？回款有多少立刻再投下去？', m: [
+    { k: 'inv_years', n: '存货周转年数', s: '平均存货 ÷ 营业成本', f: 'yr' },
+    { k: 'turn', n: '总资产周转', s: '营业收入 ÷ 平均总资产', f: 'x2' },
+    { k: 'jv_exp', n: '合作项目 ÷ 总资产', s: '其他应收款＋长期股权投资', f: 'pct' },
+    { k: 'reinvest', n: '再投入率', s: '拿地与建安支付 ÷ 销售回款', f: 'pct' }] },
+  { id: 'ea', no: '③', t: '收益：资产赚了多少、归谁', q: '每卖出一元房子留下多少毛利？过去投入的土地有多少要减值？利润有多大比例分给合作方？', m: [
+    { k: 'gm', n: '毛利率', s: '（营业收入 − 营业成本）÷ 营业收入', f: 'pct' },
+    { k: 'impair_rev', n: '减值损失 ÷ 营业收入', s: '资产减值＋信用减值', f: 'pct' },
+    { k: 'roe', n: '归母 ROE', s: '归母净利润 ÷ 平均归母权益', f: 'pct' },
+    { k: 'mi_profit', n: '少数股东损益 ÷ 净利润', s: '净利润为负的年份不计算', f: 'pct' }] },
+  { id: 'rc', no: '④', t: '回收：现金回来了多少、够不够还', q: '销售回款跑在收入前面还是后面？已售未结转的储备还有几年？现金能否覆盖短期债务？', m: [
+    { k: 'collect', n: '销售回款 ÷ 营业收入', s: '大于 1：卖得比结转得快', f: 'x2' },
+    { k: 'backlog', n: '客户预付 ÷ 营业收入', s: '已售未结转相当于几年收入', f: 'yr' },
+    { k: 'cash_st', n: '现金短债比', s: '货币资金 ÷ 短期有息负债', f: 'x2' },
+    { k: 'net_gear', n: '净负债率', s: '（有息负债 − 货币资金）÷ 全部权益', f: 'pct' }] }
+];
+function renderStages() {
+  const host = $('#stageHost');
+  if (!host.childElementCount) {
+    STAGES.forEach(st => {
+      const sec = h('div', 'stage'); const hd = h('header');
+      const t = h('h3'); t.innerHTML = `<span class="no">${st.no}</span> ${esc(st.t)}`;
+      hd.append(t, h('p', 'q', st.q)); sec.append(hd);
+      const g = h('div', 'sm-grid'); g.id = 'g-' + st.id; sec.append(g); host.append(sec);
+    });
+  }
+  $('#lgMe').textContent = BY[S.code].name;
+  STAGES.forEach(st => {
+    const g = $('#g-' + st.id); g.textContent = '';
+    st.m.forEach(m => {
+      const card = h('div', 'sm'); card.append(h('h4', null, m.n), h('p', 'sub', m.s));
+      const v = R(S.code, S.year, m.k);
+      const now = h('div', 'now'); now.textContent = fmtBy(m.f, v); now.append(h('small', null, `${SHORT[S.code]} ${S.year}`));
+      const ch = h('div'); card.append(now, ch); g.append(card);
+      const series = COS.filter(co => S.peers || co.code === S.code).map(co => ({ name: co.name, emph: co.code === S.code, values: YEARS.map(y => co.ratios[y][m.k]) }));
+      lineChart(ch, { label: m.n, f: m.f, series });
+    });
+  });
+}
+
+/* 历年现金进出 */
+const CASH_IN = [['sale', '销售回款', 'dev', 1], ['borrow', '借款与发债', 'debt', 1], ['partner', '合作方与股东投入', 'jv', 1], ['oin', '其他流入', 'other', 1]];
+const CASH_OUT = [['land', '拿地与建安', 'dev', 1], ['taxstaff', '税费与职工', 'dev', .5], ['repay', '偿还债务', 'debt', 1], ['divint', '分红与付息', 'debt', .5], ['invest', '投资与购建', 'jv', .55], ['oout', '其他流出', 'other', 1]];
+function cashRows(c) {
+  return YEARS.map(y => {
+    const f = c.cf[y];
+    const v = { sale: f.sale_cash, borrow: f.borrow, partner: f.mi_in + f.eq_in, oin: f.oth_op_in + f.inv_in + f.inv_oth_in + f.disp + f.fin_oth_in,
+      land: f.goods_paid, taxstaff: f.tax_paid + f.staff_paid, repay: f.repay, divint: f.div_int, invest: f.inv_out + f.inv_oth_out + f.capex + f.acq_sub, oout: f.oth_op_out + f.fin_oth_out };
+    const inn = CASH_IN.reduce((s, [k]) => s + v[k], 0), out = CASH_OUT.reduce((s, [k]) => s + v[k], 0);
+    const res = f.d_cash - (inn - out);
+    if (res > 0) v.oin += res; else v.oout -= res;
+    v.net = f.d_cash; v.y = y;
+    return v;
+  });
+}
+function renderCash() {
+  const c = BY[S.code], rows = cashRows(c), host = $('#cashChart');
+  $('#cashCap').firstChild.textContent = `${c.name} 历年现金从哪里来、到哪里去`;
+  const lg = $('#lgCash'); lg.textContent = '';
+  [...CASH_IN, ...CASH_OUT].forEach(([, n, f, s], i) => { const sp = h('span'); const sw = h('i', 'sw'); sw.style.background = famColor(f, s); sp.append(sw, document.createTextNode(n + (i < CASH_IN.length ? '（流入）' : '（流出）'))); lg.append(sp); });
+  const dot = h('span'); const di = h('i', 'sw'); di.style.background = 'var(--ink)'; di.style.borderRadius = '50%'; dot.append(di, document.createTextNode('现金净增加')); lg.append(dot);
+  host.textContent = '';
+  const W = Math.max(280, host.clientWidth || 600), H = 300, m = { t: 10, r: 10, b: 22, l: 50 }, n = YEARS.length;
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, band = iw / n, bw = Math.min(24, band * .56);
+  const hi = Math.max(...rows.map(r => CASH_IN.reduce((s, [k]) => s + r[k], 0))), lo = -Math.max(...rows.map(r => CASH_OUT.reduce((s, [k]) => s + r[k], 0)));
+  const T = niceTicks(lo, hi, 5), Y = v => m.t + ih * (1 - (v - T.lo) / (T.hi - T.lo));
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '历年现金流入与流出' }, host);
+  const yi_ = YEARS.indexOf(S.year);
+  el('rect', { class: 'yband', x: m.l + band * yi_, y: m.t, width: band, height: ih }, svg);
+  T.ticks.forEach(t => {
+    el('line', { class: 'gl' + (t === 0 ? ' base' : ''), x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, svg);
+    el('text', { class: 'tk', x: m.l - 6, y: Y(t) + 3.5, 'text-anchor': 'end' }, svg).textContent = fmtBy('yi', t, T.step);
+  });
+  rows.forEach((r, i) => {
+    const cx = m.l + band * (i + .5), x = cx - bw / 2;
+    el('text', { class: 'tk', x: cx, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = band < 30 ? "'" + r.y.slice(2) : r.y;
+    let up = 0;
+    CASH_IN.forEach(([k, , f, s]) => { const v = r[k]; if (v <= 0) return; const y0 = Y(up), y1 = Y(up + v); el('rect', { x, y: y1, width: bw, height: Math.max(0, y0 - y1 - 2), fill: famColor(f, s), rx: 1.5 }, svg); up += v; });
+    let dn = 0;
+    CASH_OUT.forEach(([k, , f, s]) => { const v = r[k]; if (v <= 0) return; const y0 = Y(-dn), y1 = Y(-dn - v); el('rect', { x, y: y0 + 2, width: bw, height: Math.max(0, y1 - y0 - 2), fill: famColor(f, s), rx: 1.5 }, svg); dn += v; });
+    const hit = el('rect', { x: m.l + band * i, y: m.t, width: band, height: ih, fill: 'transparent', tabindex: 0 }, svg);
+    hit.style.cursor = 'pointer';
+    bindTip(hit, () => `<div class="t">${r.y} 年 · ${esc(c.name)}（亿元）</div>`
+      + CASH_IN.map(([k, nm, f, s]) => tipRow(sqKey(famColor(f, s)), nm, '+' + yi(r[k]), false)).join('')
+      + CASH_OUT.map(([k, nm, f, s]) => tipRow(sqKey(famColor(f, s)), nm, '−' + yi(r[k]), false)).join('')
+      + tipRow(sqKey('var(--ink)'), '现金净增加', yi(r.net), true));
+    hit.addEventListener('click', () => setYear(r.y));
+  });
+  rows.forEach((r, i) => { const cx = m.l + band * (i + .5); el('circle', { class: 'dot', cx, cy: Y(r.net), r: 4.5, 'pointer-events': 'none' }, svg); });
+}
+
+/* ---------- 修正 ---------- */
+const Y1621 = range('2016', '2021'), Y1619 = range('2016', '2019');
+const fp = v => pct(v, 0), b_ = s => `<b>${s}</b>`;
+function renderV1() {
+  const opm = mean(Y1621.map(y => R(VK, y, 'opm'))), cust = mean(Y1621.map(y => sh(VK, y, 'cust'))), supp = mean(Y1621.map(y => sh(VK, y, 'supp'))), debt = mean(Y1621.map(y => R(VK, y, 'debt_ta')));
+  const inv = mean(Y1621.map(y => sh(VK, y, 'inv'))), jv = mean(Y1621.map(y => R(VK, y, 'jv_exp')));
+  const imp = P(VK, '2024', 'impair') + P(VK, '2025', 'impair');
+  const A = [
+    ['甲', '资金主要来自经营占款，客户预付是核心', `2016–2021 年平均，客户预付、应付账款、其他应付款和应交税费合计约占总资产 ${b_(fp(opm))}，其中客户预付 ${b_(fp(cust))}；有息负债只占 ${b_(fp(debt))}。`],
+    ['乙', '经营占款主要是买房人提前付款', `同期客户预付约是应付账款的 ${b_(x2(cust / supp) + ' 倍')}。客户预付对应未来交付房子的义务，不是拖欠。`],
+    ['丙', '资金沉淀在合并报表内的存货里', `同期存货平均占总资产 ${b_(fp(inv))}，合作项目（其他应收款＋长期股权投资）占 ${b_(fp(jv))}。`],
+    ['丁', '利润主要归上市公司股东', `2016–2021 年少数股东损益占净利润 ${b_(span(Y1621.map(y => R(VK, y, 'mi_profit')), fp))}，归母部分约占六到七成。`],
+    ['戊', '回报来自中等毛利 × 两三年周转 × 高杠杆', `2016–2019 年毛利率 ${b_(span(Y1619.map(y => R(VK, y, 'gm')), fp))}，存货周转 ${b_(span(Y1619.map(y => R(VK, y, 'inv_years')), yr1))} 年，权益乘数 ${b_(span(Y1619.map(y => R(VK, y, 'mult')), yr1))}，归母 ROE ${b_(span(Y1619.map(y => R(VK, y, 'roe')), fp))}。`],
+    ['己', '销售下滑时，循环会倒转收缩', `2021→2025 年销售回款 ${b_(yi(F(VK, '2021', 'sale_cash')) + '→' + yi(F(VK, '2025', 'sale_cash')))} 亿，客户预付 ${b_(yi(B(VK, '2021', 'cust')) + '→' + yi(B(VK, '2025', 'cust')))} 亿，存货 ${b_(yi(B(VK, '2021', 'inv')) + '→' + yi(B(VK, '2025', 'inv')))} 亿，有息负债反而 ${b_(yi(B(VK, '2021', 'debt')) + '→' + yi(B(VK, '2025', 'debt')))} 亿；2024–2025 年减值合计 ${b_(yi(imp))} 亿。`]
+  ];
+  $('#v1').innerHTML = `<div><h3>初版模型 · 来自万科</h3><div class="flow">
+    <div class="node"><b>出资</b><span>买房人预付、施工方垫付、合作方、银行与债券、股东</span></div><div class="arrow">↓</div>
+    <div class="node"><b>沉淀</b><span>土地 → 在建 → 现房（存货），部分投入合作项目</span></div><div class="arrow">↓</div>
+    <div class="node"><b>收益</b><span>交房时结转收入与毛利，扣土地增值税、费用、减值</span></div><div class="arrow">↓</div>
+    <div class="node"><b>回收</b><span>预售回款，大部分立刻再付给土地与建安</span></div><div class="arrow">↺ 回到出资</div>
+  </div></div><div><h3>六条可检验的假设</h3><ol class="assume">${A.map(([k, t, e]) => `<li><span class="k">${k}</span><div><b>${t}</b><p>${e}</p></div></li>`).join('')}</ol></div>`;
+}
+
+const CARDS = [
+  { code: JR, test: '检验假设甲：资金主要来自客户预付', title: '持有型资产，钱主要来自债权人', metric: { k: 'debt_ta', n: '有息负债 ÷ 总资产', f: 'pct' },
+    ev: () => `投资性房地产占总资产 ${b_(fp(sh(JR, FIRST, 'ip')) + '→' + fp(sh(JR, LAST, 'ip')))}（万科 ${fp(sh(VK, FIRST, 'ip'))}→${fp(sh(VK, LAST, 'ip'))}）。有息负债占总资产 ${b_(span(YEARS.map(y => R(JR, y, 'debt_ta')), fp))}，客户预付只占 ${b_(span(YEARS.map(y => sh(JR, y, 'cust')), fp))}。总资产周转 ${b_(span(YEARS.map(y => R(JR, y, 'turn')), x2))}。2016、2017 年公允价值变动收益 ${b_(yi(P(JR, '2016', 'fv')))}、${b_(yi(P(JR, '2017', 'fv')))} 亿，相当于利润总额的 ${fp(P(JR, '2016', 'fv') / P(JR, '2016', 'pretax'))}、${fp(P(JR, '2017', 'fv') / P(JR, '2017', 'pretax'))}。`,
+    fix: '把“持有经营”单列为第二个循环。它的资金以长期借款为主，收益是租金和估值变化，回收以十年计。开发循环和持有循环共用一张资产负债表，但资金性质和回收速度完全不同，比率要分开读。',
+    ask: '租金回报能否覆盖借款利率？投资性房地产按成本还是公允价值计量？到期债务靠租金、出售还是再融资偿还？' },
+  { code: LD, test: '检验假设乙：经营占款主要是买房人预付', title: '经营占款也可能是产业链垫付', metric: { k: 'supp', n: '应付账款 ÷ 总资产', f: 'pct', share: true },
+    ev: () => `应付票据及账款占总资产 ${b_(fp(sh(LD, FIRST, 'supp')) + '→' + fp(sh(LD, LAST, 'supp')))}（万科 ${fp(sh(VK, FIRST, 'supp'))}→${fp(sh(VK, LAST, 'supp'))}）；应收账款与合同资产 ${b_(fp(sh(LD, FIRST, 'recv')) + '→' + fp(sh(LD, LAST, 'recv')))}；有息负债 ${b_(fp(sh(LD, FIRST, 'debt')) + '→' + fp(sh(LD, LAST, 'debt')))}。${LAST} 年归母权益只占总资产 ${b_(fp(sh(LD, LAST, 'eq')))}，权益乘数 ${b_(yr1(R(LD, LAST, 'mult')))}。`,
+    fix: '把经营占款拆成两类：客户预付对应未来交付的义务，应付账款对应延迟支付的义务。后者上升、有息负债下降，说明融资从银行转向了施工方和供应商。应收与合同资产同时上升，说明还有一块先垫钱后收款的业务（绿地有较大的建筑业务，规模需看分部信息）。',
+    ask: '应付账款里有多少是逾期工程款？建筑业务的收入、毛利和回款周期各是多少？' },
+  { code: JD, test: '检验假设丙：资金沉淀在并表存货里', title: '经营的一半在合并报表之外', metric: { k: 'jv_exp', n: '合作项目 ÷ 总资产', f: 'pct' },
+    ev: () => `其他应收款＋长期股权投资占总资产 ${b_(fp(R(JD, FIRST, 'jv_exp')) + '→' + fp(R(JD, LAST, 'jv_exp')))}（万科 ${fp(R(VK, FIRST, 'jv_exp'))}→${fp(R(VK, LAST, 'jv_exp'))}）。${LAST} 年存货 ${b_(yi(B(JD, LAST, 'inv')))} 亿，少于其他应收款 ${b_(yi(B(JD, LAST, 'jv_loan')))} 亿与长期股权投资 ${b_(yi(B(JD, LAST, 'jv_eq')))} 亿之和。联营合营投资收益 ÷ 平均长投：2017 年 ${b_(fp(R(JD, '2017', 'jv_ret')))}，2022 年 ${b_(fp(R(JD, '2022', 'jv_ret')))}；2023–2025 年快照未提供联营合营投资收益，投资收益合计为 ${range('2023', '2025').map(y => yi(P(JD, y, 'inv_inc'))).join('、')} 亿。`,
+    fix: '合作项目要当作第二个存货池来读：其他应收款是借给项目的钱，长期股权投资是投进项目的股本，投资收益是这些项目的利润表浓缩成的一行。合并口径的收入、存货和有息负债只反映并表的那部分。',
+    ask: '合营联营项目合计的资产、负债和销售额是多少（附注）？往来款随项目清算能收回多少？公司是否为项目借款担保？' },
+  { code: ZS, test: '检验假设丁：利润主要归上市公司股东', title: '合作方资本成了权益的大头', metric: { k: 'mi_share', n: '少数股东权益 ÷ 全部权益', f: 'pct' },
+    ev: () => `少数股东权益占全部权益：2018 年 ${b_(fp(R(ZS, '2018', 'mi_share')))}，2019 年 ${b_(fp(R(ZS, '2019', 'mi_share')))}，${LAST} 年 ${b_(fp(R(ZS, LAST, 'mi_share')))}（万科 ${fp(R(VK, LAST, 'mi_share'))}）。少数股东损益占净利润 2022 年 ${b_(fp(R(ZS, '2022', 'mi_profit')))}。投资性房地产占总资产 ${b_(span(YEARS.map(y => sh(ZS, y, 'ip')), fp))}。2019–2023 年母公司层面吸收投资的现金分别为 ${range('2019', '2023').map(y => yi(F(ZS, y, 'eq_in'))).join('、')} 亿（可能含永续债）。`,
+    fix: '利润要区分“归谁”。合并报表的净利润有相当部分属于合作方，股东拿到的回报取决于股比。合作方资本一年内跳升，往往对应重组或大型土地合作；招商蛇口 2019 年的变化需要看当年年报说明。',
+    ask: '少数股东集中在哪些项目？合作方以现金还是土地入股？利润分配和清算顺序如何约定？' },
+  { code: HQ, test: '检验假设戊：中等毛利 × 两三年周转', title: '高毛利、慢周转，另一种回报公式', metric: { k: 'gm', n: '毛利率', f: 'pct' }, dupont: true,
+    ev: () => `2016–2019 年存货周转 ${b_(span(Y1619.map(y => R(HQ, y, 'inv_years')), yr1))} 年（万科 ${span(Y1619.map(y => R(VK, y, 'inv_years')), yr1)} 年）；自持经营资产占总资产 ${b_(span(YEARS.map(y => sh(HQ, y, 'opa')), fp))}；有息负债占比 ${b_(fp(R(HQ, FIRST, 'debt_ta')) + '→' + fp(R(HQ, LAST, 'debt_ta')))}。`,
+    fix: '回报＝毛利率 × 周转 × 杠杆，三者可以有不同组合。华侨城的“旅游＋地产”模式下，配套取得的土地毛利高、开发周期长，自持的景区与酒店要靠长期负债支撑。毛利回落之后，慢周转和高负债的成本就显露出来。',
+    ask: '景区和酒店经营本身的现金回报是多少？土地储备中多少依附于文旅项目？' },
+  { code: PL, test: '检验假设己：销售下滑时循环倒转', title: '同样的下行，循环降速而未倒转', metric: { k: 'inv_idx', n: '存货（2021 年＝100）', f: 'idx', custom: c => YEARS.map(y => B(c, y, 'inv') / B(c, '2021', 'inv') * 100) },
+    ev: () => `以 2021 年为 100，${LAST} 年存货：保利 ${b_(Math.round(B(PL, LAST, 'inv') / B(PL, '2021', 'inv') * 100))}，万科 ${b_(Math.round(B(VK, LAST, 'inv') / B(VK, '2021', 'inv') * 100))}；销售回款：保利 ${b_(Math.round(F(PL, LAST, 'sale_cash') / F(PL, '2021', 'sale_cash') * 100))}，万科 ${b_(Math.round(F(VK, LAST, 'sale_cash') / F(VK, '2021', 'sale_cash') * 100))}。${LAST} 年借款与发债流入：保利 ${b_(yi(F(PL, LAST, 'borrow')))} 亿，万科 ${b_(yi(F(VK, LAST, 'borrow')))} 亿；现金短债比 ${b_(x2(R(PL, LAST, 'cash_st')))} 对 ${b_(x2(R(VK, LAST, 'cash_st')))}；减值 ÷ 收入 ${b_(fp(R(PL, LAST, 'impair_rev')))} 对 ${b_(fp(R(VK, LAST, 'impair_rev')))}。另外，保利少数股东损益占净利润从 2021 年 ${b_(fp(R(PL, '2021', 'mi_profit')))} 升到 ${LAST} 年 ${b_(fp(R(PL, LAST, 'mi_profit')))}。`,
+    fix: '循环会不会倒转取决于两件事：销售下滑时融资渠道是否继续补位，存量土地能否按账面价值卖出（减值多少）。初版的“销售下滑即倒转”应改为“回款下降且融资收缩时倒转”。另外利润分配在向合作方倾斜，归母利润下降得比合并净利润快。',
+    ask: '保利的融资成本和期限结构如何？土地储备的城市分布和取得时间？' }
+];
+function renderCards() {
+  const host = $('#cards'); host.textContent = '';
+  CARDS.forEach(cd => {
+    const co = BY[cd.code], card = h('article', 'card');
+    const who = h('div', 'who'); const btn = h('button', null, co.name); btn.type = 'button'; btn.title = '切换到这家公司'; btn.onclick = () => { setCompany(cd.code); $('#map').scrollIntoView({ behavior: 'smooth' }); };
+    who.append(btn, h('span', 'code', co.code));
+    card.append(who, h('span', 'test', cd.test), h('h4', null, cd.title));
+    const ev = h('p', 'ev'); ev.innerHTML = cd.ev(); card.append(ev);
+    const lg = h('div', 'legend'); lg.innerHTML = `<span><i class="lk"></i>${esc(co.name)}</span><span><i class="lk dash"></i>万科A</span>`;
+    const cap = h('div', 'd-cap', cd.metric.n); const ch = h('div');
+    card.append(cap, lg, ch);
+    if (cd.dupont) {
+      const t = h('table', 'mini');
+      const rows = [['毛利率', 'gm', fp], ['总资产周转', 'turn', x2], ['权益乘数', 'mult', yr1], ['归母 ROE', 'roe', fp]];
+      t.innerHTML = `<thead><tr><th>2016–2019 平均</th><th>${esc(co.name)}</th><th>万科A</th></tr></thead><tbody>` + rows.map(([n, k, f]) => `<tr><td>${n}</td><td>${f(mean(Y1619.map(y => R(cd.code, y, k))))}</td><td>${f(mean(Y1619.map(y => R(VK, y, k))))}</td></tr>`).join('') + '</tbody>';
+      card.append(t);
+    }
+    const fx = h('p', 'fix'); fx.innerHTML = `<strong>修正</strong>${esc(cd.fix)}`;
+    const ak = h('p', 'askq'); ak.innerHTML = `<strong>追问</strong>${esc(cd.ask)}`;
+    card.append(fx, ak);
+    host.append(card);
+    const vals = c => cd.metric.custom ? cd.metric.custom(c) : cd.metric.share ? YEARS.map(y => sh(c, y, cd.metric.k)) : YEARS.map(y => R(c, y, cd.metric.k));
+    lineChart(ch, { label: cd.metric.n, f: cd.metric.f, height: 128, zero: cd.metric.f !== 'idx' ? true : false, series: [
+      { name: '万科A', values: vals(VK), dash: true, color: 'var(--muted)' },
+      { name: co.name, values: vals(cd.code), emph: true }] });
+  });
+}
+
+const FP_A = [['开发销售', 'dev', ['inv', 'prepay', 'recv']], ['合作项目', 'jv', ['jv_loan', 'jv_eq']], ['持有经营', 'hold', ['ip', 'opa']], ['现金', 'cash', ['cash']], ['其他', 'other', ['other_a']]];
+const FP_S = [['客户与施工方', 'dev', ['cust', 'supp', 'tax']], ['合作方', 'jv', ['othpay', 'mi']], ['债权人', 'debt', ['debt']], ['归母股东', 'eq', ['eq']], ['其他负债', 'other', ['other_l']]];
+function hbars(host, lgHost, groups) {
+  host.textContent = ''; lgHost.textContent = '';
+  groups.forEach(([n, f]) => { const s = h('span'); const sw = h('i', 'sw'); sw.style.background = famColor(f); s.append(sw, document.createTextNode(n)); lgHost.append(s); });
+  const later = [];
+  COS.forEach(co => {
+    const b = co.bs[S.year], row = h('div', 'hb-row' + (co.code === S.code ? ' me' : ''));
+    row.append(h('span', 'hb-name', SHORT[co.code]));
+    const tr = h('div', 'hb-track'); row.append(tr);
+    const vals = groups.map(([, , ks]) => Math.max(0, ks.reduce((s, k) => s + b[k], 0)));
+    const tot = vals.reduce((a, v) => a + v, 0);
+    groups.forEach(([n, f], j) => {
+      const share = vals[j] / tot; if (share <= 0) return;
+      const sg = h('span', 'hb-seg'); sg.style.flex = `${share} 1 0`; sg.style.background = famColor(f); sg.style.color = `var(--on-${f})`;
+      bindTip(sg, () => `<div class="t">${esc(co.name)} · ${S.year} 年末</div>` + groups.map(([nn, ff], jj) => tipRow(sqKey(famColor(ff)), nn, `${yi(vals[jj])} 亿 · ${pct(vals[jj] / tot)}`, jj === j)).join(''));
+      tr.append(sg); later.push([sg, share]);
+    });
+    row.onclick = () => setCompany(co.code);
+    host.append(row);
+  });
+  later.forEach(([sg, share]) => { if (sg.getBoundingClientRect().width >= 34) sg.textContent = Math.round(share * 100) + '%'; });
+}
+function renderFingerprint() {
+  $('#fpYearA').textContent = $('#fpYearS').textContent = `${S.year} 年末 · 占总资产，点击行切换公司`;
+  hbars($('#fpA'), $('#lgFpA'), FP_A);
+  hbars($('#fpS'), $('#lgFpS'), FP_S);
+}
+function renderV2() {
+  const rows = [
+    ['开发销售', 'dev', '客户预付、施工方垫付、未缴土地增值税；不足部分由借款补', '土地款、在建、现房（存货）、预付地价、合同资产', '交房结转的毛利，扣土地增值税和减值', '预售回款，按揭放款', '两到四年', ['客户预付 ÷ 存货', '存货周转年数', '回款 ÷ 收入', '减值 ÷ 收入']],
+    ['合作项目', 'jv', '合作方（其他应付款、少数股东权益）与公司自有资金', '其他应收款、长期股权投资，以及并表项目中属于合作方的部分', '投资收益；少数股东损益分走的利润', '往来款收回、项目分红与清算', '随项目，往往滞后于销售', ['合作项目 ÷ 总资产', '联营合营收益 ÷ 长投', '少数股东损益占比', '其他应付 − 其他应收']],
+    ['持有经营', 'hold', '长期借款、股东权益', '投资性房地产、酒店景区等固定资产与在建工程', '租金与经营收入、公允价值变动', '租金现金流、出售或证券化', '十年以上', ['持有资产占比', '有息负债 ÷ 总资产', '总资产周转', '公允价值变动 ÷ 利润总额']],
+    ['融资层', 'debt', '银行、债券投资人、股东', '货币资金（含受监管预售资金）', '利息费用化部分；大部分资本化进存货', '新增借款、发债、股权融资', '按债务期限', ['现金短债比', '净负债率', '借款流入 ÷ 偿还', '剔除预收的资产负债率']]
+  ];
+  $('#v2').innerHTML = `<h3>修正后的模型：三个资产循环，加一层融资</h3>
+    <p class="sum">初版把房企看成一个“预售—拿地—结转”的单循环。六家同业显示，同一张资产负债表里通常叠着三个回收方式和速度都不同的循环，资金也来自不同的出资方。读一家房企，先分清资产落在哪个循环，再分别读每个循环的资金来源、收益形式和回收速度。</p>
+    <div class="v2-tbl"><table><thead><tr><th>循环</th><th>资金由谁出</th><th>沉淀为</th><th>收益形式</th><th>回收方式</th><th>周期</th><th>关键读数</th></tr></thead><tbody>
+    ${rows.map(([n, f, a, b, c, d, e, ms]) => `<tr><td><span class="nm"><i class="sw" style="background:${famColor(f)}"></i>${n}</span></td><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td><td>${e}</td><td>${ms.map(x => `<span class="pill">${x}</span>`).join('')}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div><h3 style="font-size:16px;font-family:var(--sans);font-weight:650;margin-bottom:8px">读一家新房企的顺序</h3>
+    <ol class="steps">
+      <li><b>看指纹：</b>资产在开发销售、合作项目、持有经营三个循环里各占多少？（上面两条横条图）</li>
+      <li><b>看出资方：</b>每个循环的钱主要来自客户、施工方、合作方、债权人还是股东？哪一方在撤出，谁在补位？</li>
+      <li><b>看收益形式和归属：</b>毛利、投资收益、租金和估值各占多少？合并净利润有多少分给合作方？</li>
+      <li><b>看回收速度：</b>存货周转、回款 ÷ 收入、合作项目回报率；回款有多少立刻再投入？</li>
+      <li><b>看下行时的顺序：</b>客户预付缩减后，缺口由借款、应付账款还是合作方填补？减值从哪一年开始，侵蚀了哪一年投入的资产？</li>
+    </ol></div>`;
+}
+
+/* ---------- 口径 ---------- */
+function renderNotes() {
+  const c0 = BY[VK];
+  $('#meta').textContent = `数据：本地 Tushare 兼容快照，合并报表年报 2016–2025（期初余额取 2015 年末）；快照抓取于 ${c0.fetched_at.slice(0, 10)}。金额单位：亿元。`;
+  const t = $('#provTable');
+  t.innerHTML = `<thead><tr><th>公司</th><th>代码</th><th>快照行业</th><th>状态</th><th>勾稽检查</th><th>${LAST} 年报公告日</th><th>${LAST} 资产负债表 _row_hash</th></tr></thead><tbody>` +
+    COS.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.code)}</td><td>${esc(c.industry)}</td><td>${esc(c.status)}</td><td>${Object.entries(c.validation).map(([k, v]) => `${({ pass: '通过', fail: '失败', unavailable: '无法计算' })[k] || k} ${v}`).join(' / ')}</td><td>${esc(c.ann_dates[LAST] || '—')}</td><td style="font-family:var(--mono);font-size:11px">${esc(c.hashes[LAST].balancesheet)}</td></tr>`).join('') + '</tbody>';
+  const notes = [
+    '来源：<code>financial_statements.py</code> 读取本地 BME 快照（Tushare 兼容格式，每行保留 <code>_source_url</code> 与 <code>_row_hash</code>），只取合并报表年报。七家公司十年三表齐全，每家 50 项勾稽检查（资产＝负债＋权益、净利润、现金变动等）全部通过；未与交易所年报逐项核对。',
+    '同业范围：快照行业字段为“全国地产”的七家。新城控股、滨江集团等在快照中归为“区域地产”，按项目规则不作同业。',
+    '资产端分组：存货；预付款项；应收＝应收票据及应收账款＋合同资产＋长期应收款；其他应收款合计；长期股权投资；投资性房地产；自持经营资产＝固定资产＋在建工程＋无形资产＋使用权资产＋长期待摊费用＋商誉＋生产性生物资产；货币资金；其他资产＝总资产减去以上各项。',
+    '来源端分组：客户预付＝合同负债＋预收款项；应付账款＝应付票据及应付账款（缺失年份用两项之和）；其他应付款合计；应交税费；有息负债＝短期借款＋一年内到期的非流动负债＋应付短期债券＋长期借款＋应付债券＋租赁负债；少数股东权益；归母股东权益；其他负债＝总负债减去以上负债项。',
+    '有息负债是近似口径：一年内到期的非流动负债可能含非借款项目；其他应付款、其他非流动负债中可能有计息资金（例如万科其他非流动负债 2024 年 18 亿、2025 年 313 亿，字段不披露构成）；永续债计入权益，不在有息负债内。',
+    '客户预付：2016–2017 年只有预收款项，2018 年起为合同负债，合同负债不含待转销项税额（在其他流动负债里），所以 2018 年前后口径不同，且之后的客户预付略有低估。',
+    '减值损失取现金流量表补充资料的“资产减值准备”与“信用减值损失”（正数为损失），因为利润表在 2019 年前后正负号约定不同。',
+    '平均余额类比率（ROE、周转、存货周转年数、长投回报率）用期初、期末平均，2016 年期初取同一快照的 2015 年末数。少数股东损益占比在净利润为负的年份不计算。',
+    '扩张期、收缩期贡献＝该科目在区间内的变化 ÷ 总资产在区间内的变化；总资产变化不足 2016 年末的 5% 时不计算。',
+    '卡片中的业务背景（如绿地的建筑业务、华侨城的“旅游＋地产”、招商蛇口 2019 年的权益变化）不是本页数据算出来的，属于需要回到年报核实的线索。'
+  ];
+  const gaps = COS.flatMap(c => c.gaps.map(g => `${c.name} ${g.year} 年 ${g.statement === 'income' ? '利润表' : '现金流量表'} <code>${g.field}</code>`));
+  notes.push('上游为空、未当作 0 处理的字段：' + (gaps.length ? gaps.join('；') : '无') + '。减值损失在两项之一为空时按另一项计。');
+  $('#noteList').innerHTML = notes.map(n => `<li>${n}</li>`).join('');
+}
+
+/* ---------- 主流程 ---------- */
+function renderAll() {
+  const bar = document.querySelector('.bar');
+  document.documentElement.style.setProperty('--barH', (getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0) + 'px');
+  renderControls(); renderMap(); renderTable(); renderDetail(); renderAreas(); renderStages(); renderCash(); renderCards(); renderFingerprint();
+}
+function init() {
+  const fl = $('#famLegend');
+  [['dev', '开发销售：存货、预付、应收｜客户预付、应付账款、应交税费'], ['jv', '合作：其他应收款、长期股权投资｜其他应付款、少数股东权益'], ['hold', '持有经营：投资性房地产、自持资产'], ['cash', '货币资金'], ['debt', '有息负债'], ['eq', '归母股东权益'], ['other', '其他']].forEach(([f, n]) => {
+    const s = h('span'); const sw = h('i', 'sw'); sw.style.background = famColor(f); s.append(sw, document.createTextNode(n)); fl.append(s);
+  });
+  legendItems($('#lgA'), A_ORDER); legendItems($('#lgS'), S_ORDER);
+  renderV1(); renderV2(); renderNotes();
+  $('#peerToggle').addEventListener('change', e => { S.peers = e.target.checked; renderStages(); });
+  let timer = null; const play = $('#play');
+  const stop = () => { clearInterval(timer); timer = null; play.textContent = '▶ 播放十年'; };
+  play.addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    let i = YEARS.indexOf(S.year); if (i >= YEARS.length - 1) i = -1;
+    play.textContent = '❚❚ 暂停';
+    const step = () => { i++; if (i >= YEARS.length) { stop(); return; } S.year = YEARS[i]; renderAll(); };
+    step(); timer = setInterval(step, 1300);
+  });
+  let lastW = innerWidth, rt;
+  addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(renderAll, 160); });
+  renderAll();
+}
+init();
+})();
+</script>
+</body>
+</html>
